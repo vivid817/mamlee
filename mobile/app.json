@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Recipe Book",
+    "slug": "recipe-book",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "recipebook",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.example.recipebook"
+    },
+    "android": {
+      "package": "com.example.recipebook"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Recipe Book to choose food photos from your library.",
+          "cameraPermission": "Allow Recipe Book to take photos of your food."
+        }
+      ]
+    ]
+  }
+}

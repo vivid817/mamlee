@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Local dev uses SQLite. For production change provider to "postgresql",
+// set DATABASE_URL, and run `prisma migrate dev`. Nothing below is SQLite-specific.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  displayName  String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  recipes      Recipe[]
+  photos       Photo[]
+}
+
+model Recipe {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  description  String   @default("")
+  cuisine      String   @default("")
+  servings     Int      @default(2)
+  timeMinutes  Int?
+  // JSON arrays: [{name, quantity, unit?, note?}] and [{text}]
+  ingredients  Json
+  steps        Json
+  tags         Json
+  notes        String   @default("")
+  favorite     Boolean  @default(false)
+  // "private" now; "public" is used when sharing arrives in Phase 2.
+  visibility   String   @default("private")
+  // Snapshot of the AI-generated version, used for "revert".
+  originalData Json?
+  coverPhotoId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  photos       Photo[]
+
+  @@index([userId, updatedAt])
+}
+
+model Photo {
+  id        String   @id @default(cuid())
+  recipeId  String?
+  recipe    Recipe?  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  filename  String
+  // "upload" = from the user's device (publishable). "url" = saved from the web (private only).
+  source    String
+  sourceUrl String?
+  createdAt DateTime @default(now())
+
+  @@index([recipeId])
+}
