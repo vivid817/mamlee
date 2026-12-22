@@ -8,6 +8,7 @@ export default defineConfig({
       JWT_SECRET: "test-secret-test-secret-test-secret",
       UPLOAD_DIR: "uploads-test",
       ANTHROPIC_API_KEY: "test",
+      OPENAI_API_KEY: "",
     },
   },
 });

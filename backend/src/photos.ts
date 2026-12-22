@@ -24,7 +24,7 @@ export async function storePhoto(opts: {
   userId: string;
   recipeId?: string | null;
   data: Buffer;
-  source: "upload" | "url";
+  source: "upload" | "url" | "ai";
   sourceUrl?: string;
 }) {
   const jpeg = await normalizeImage(opts.data);

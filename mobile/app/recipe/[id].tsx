@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "rea
 import { api, photoSrc } from "../../src/api/client";
 import type { Recipe } from "../../src/api/types";
 import { pickFromLibrary, takePhoto } from "../../src/components/pickImage";
+import { AiBadge } from "../../src/components/AiBadge";
 import { Button, Chip, Field, Heading } from "../../src/components/ui";
 import { formatIngredient } from "../../src/lib/diff";
 import { colors } from "../../src/theme";
@@ -37,6 +38,7 @@ export default function RecipeDetail() {
     onSuccess: (r) => { update(r); setPhotoUrl(""); setShowUrl(false); },
     onError,
   });
+  const genPicture = useMutation({ mutationFn: () => api.generatePicture(id), onSuccess: update, onError });
   const setCover = useMutation({ mutationFn: (pid: string) => api.setCover(id, pid), onSuccess: update, onError });
   const delPhoto = useMutation({ mutationFn: (pid: string) => api.deletePhoto(id, pid), onSuccess: (r) => { update(r); setSelected(null); }, onError });
   const del = useMutation({
@@ -44,6 +46,9 @@ export default function RecipeDetail() {
     onSuccess: () => {
       qc.removeQueries({ queryKey: ["recipe", id] });
       void qc.invalidateQueries({ queryKey: ["recipes"] });
+      // The server also removes the recipe from any plans.
+      void qc.invalidateQueries({ queryKey: ["plans"] });
+      void qc.invalidateQueries({ queryKey: ["plan"] });
       router.back();
     },
     onError,
@@ -69,7 +74,27 @@ export default function RecipeDetail() {
         ),
       }} />
 
-      {current ? <Image source={{ uri: photoSrc(current.url)! }} style={{ width: "100%", aspectRatio: 1.2 }} contentFit="cover" /> : null}
+      {current ? (
+        <View>
+          <Image source={{ uri: photoSrc(current.url)! }} style={{ width: "100%", aspectRatio: 1.2 }} contentFit="cover" />
+          {current.source === "ai" && <AiBadge style={{ position: "absolute", left: 12, bottom: 12 }} />}
+        </View>
+      ) : (
+        <View style={{ width: "100%", aspectRatio: 1.6, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center", padding: 24 }}>
+          {genPicture.isPending ? (
+            <>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={{ color: colors.muted, marginTop: 10, textAlign: "center" }}>Creating a picture of this dish. This can take up to a minute.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={{ fontSize: 36, marginBottom: 8 }}>🍽️</Text>
+              <Button title="✨ Generate picture" onPress={() => genPicture.mutate()} />
+              <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: "center" }}>Or add your own photo below.</Text>
+            </>
+          )}
+        </View>
+      )}
 
       <View style={{ padding: 16 }}>
         {recipe.photos.length > 0 && (
@@ -86,6 +111,7 @@ export default function RecipeDetail() {
             {current.url !== recipe.coverPhotoUrl && <Chip label="Make cover" onPress={() => setCover.mutate(current.id)} />}
             <Chip label="Delete photo" onPress={() => confirm("Delete this photo?", "This cannot be undone.", () => delPhoto.mutate(current.id))} />
             {current.source === "url" && <Chip label="From web · private" />}
+            {current.source === "ai" && <Chip label="AI image" />}
           </View>
         )}
         <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
@@ -113,6 +139,9 @@ export default function RecipeDetail() {
         <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
           <View style={{ flex: 1 }}><Button variant="secondary" title="Edit" onPress={() => router.push({ pathname: "/recipe/edit/[id]", params: { id } })} /></View>
           <View style={{ flex: 1 }}><Button title="✨ Optimize" onPress={() => router.push({ pathname: "/recipe/optimize/[id]", params: { id } })} /></View>
+        </View>
+        <View style={{ marginTop: 10 }}>
+          <Button variant="secondary" title="🗓️  Add to plan" onPress={() => router.push({ pathname: "/recipe/plans/[id]", params: { id } })} />
         </View>
 
         <Heading>Ingredients</Heading>

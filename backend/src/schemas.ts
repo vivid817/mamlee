@@ -24,7 +24,7 @@ export type RecipeContent = z.infer<typeof recipeContentSchema>;
 
 export const draftSchema = recipeContentSchema.extend({
   // 0..1: how sure the model is about the dish and the hidden ingredients
-  confidence: z.number().min(0).max(1).default(0.5),
+  confidence: z.number().transform((n) => Math.min(1, Math.max(0, n))).default(0.5),
   caveats: z.array(z.string().max(300)).max(10).default([]),
 });
 export type Draft = z.infer<typeof draftSchema>;

@@ -17,6 +17,7 @@ model User {
   createdAt    DateTime @default(now())
   recipes      Recipe[]
   photos       Photo[]
+  plans        Plan[]
 }
 
 model Recipe {
@@ -42,6 +43,7 @@ model Recipe {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   photos       Photo[]
+  planItems    PlanItem[]
 
   @@index([userId, updatedAt])
 }
@@ -54,9 +56,39 @@ model Photo {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   filename  String
   // "upload" = from the user's device (publishable). "url" = saved from the web (private only).
+  // "ai" = generated picture (publishable only with an "AI image" label).
   source    String
   sourceUrl String?
   createdAt DateTime @default(now())
 
   @@index([recipeId])
+}
+
+// An occasion or meal plan, e.g. "Christmas 2026", with recipes from the user's book.
+model Plan {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  // Calendar date "YYYY-MM-DD" (no time zone), or null if undecided.
+  date      String?
+  notes     String     @default("")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     PlanItem[]
+
+  @@index([userId, date])
+}
+
+model PlanItem {
+  id        String   @id @default(cuid())
+  planId    String
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  recipeId  String
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  // starter | main | side | dessert | drink | other
+  course    String   @default("main")
+  createdAt DateTime @default(now())
+
+  @@unique([planId, recipeId])
 }

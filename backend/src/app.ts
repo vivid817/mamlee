@@ -6,11 +6,14 @@ import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import fs from "node:fs";
 import { z, ZodError } from "zod";
-import { AiOutputError, AiUnavailableError, generateRecipeFromImage, optimizeRecipe } from "./ai.js";
+import { AiOutputError, AiUnavailableError, generateRecipeFromImage, generateRecipeFromText, optimizeRecipe } from "./ai.js";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { hashPassword, verifyPassword } from "./password.js";
+import { registerPlanRoutes } from "./plans.js";
+import { createAiRecipe } from "./recipeStore.js";
 import { deletePhotoFile, ImageError, normalizeImage, photoUrl, storePhoto } from "./photos.js";
+import { generateDishImage } from "./images.js";
 import { fetchImage, FetchError } from "./safeFetch.js";
 import {
   createRecipeSchema, credentialsSchema, optimizeRequestSchema, recipeContentSchema,
@@ -142,6 +145,18 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     return { draft, photo: { id: photo.id, url: photoUrl(photo.filename), source: photo.source } };
   });
 
+  // Write a basic recipe from a dish name/description and save it to the book.
+  app.post("/recipes/generate-from-text", { preHandler: auth, ...AI_LIMIT }, async (req, reply) => {
+    const body = z.object({
+      title: z.string().trim().min(1).max(120),
+      description: z.string().trim().max(1000).optional(),
+      servings: z.number().int().min(1).max(100).optional(),
+    }).strict().parse(req.body);
+    const content = await generateRecipeFromText(body);
+    const recipe = await prisma.$transaction((tx) => createAiRecipe(tx, uid(req), content));
+    return reply.code(201).send(serialize((await loadRecipe(recipe.id, uid(req)))!));
+  });
+
   // ---------- recipe book ----------
   app.post("/recipes", { preHandler: auth }, async (req, reply) => {
     const { photoIds, isAiGenerated, notes, ...content } = createRecipeSchema.parse(req.body);
@@ -263,6 +278,31 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     return attach(req, reply, buf, "url", url);
   });
 
+  // Generate an AI picture for a recipe that has no photos yet.
+  const generatingPictures = new Set<string>();
+  app.post("/recipes/:id/photos/generate", {
+    preHandler: auth,
+    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+  }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    const r = await loadRecipe(id, uid(req));
+    if (!r) return reply.code(404).send({ error: "Recipe not found" });
+    if (r.photos.length > 0) return reply.code(409).send({ error: "This recipe already has a picture" });
+    if (generatingPictures.has(id)) return reply.code(409).send({ error: "A picture is already being generated" });
+    generatingPictures.add(id);
+    try {
+      const image = await generateDishImage(
+        { title: r.title, description: r.description, cuisine: r.cuisine, ingredients: r.ingredients as { name: string }[] },
+        uid(req),
+      );
+      const photo = await storePhoto({ userId: uid(req), recipeId: id, data: image, source: "ai" });
+      await prisma.recipe.update({ where: { id }, data: { coverPhotoId: photo.id } });
+    } finally {
+      generatingPictures.delete(id);
+    }
+    return reply.code(201).send(serialize((await loadRecipe(id, uid(req)))!));
+  });
+
   app.put("/recipes/:id/cover", { preHandler: auth }, async (req, reply) => {
     const { id } = idParams.parse(req.params);
     const { photoId } = z.object({ photoId: z.string() }).parse(req.body);
@@ -283,6 +323,8 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     await deletePhotoFile(photo.filename);
     return serialize((await loadRecipe(id, uid(req)))!);
   });
+
+  registerPlanRoutes(app, auth);
 
   return app;
 }

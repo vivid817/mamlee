@@ -12,7 +12,7 @@ export type RecipeContent = {
   tags: string[];
 };
 
-export type Photo = { id: string; url: string; source: "upload" | "url" };
+export type Photo = { id: string; url: string; source: "upload" | "url" | "ai" };
 
 export type Recipe = RecipeContent & {
   id: string;
@@ -41,3 +41,28 @@ export const OPTIMIZE_GOALS = [
   { key: "custom", label: "Custom request" },
 ] as const;
 export type OptimizeGoal = (typeof OPTIMIZE_GOALS)[number]["key"];
+
+export const COURSES = [
+  { key: "starter", label: "Starter" },
+  { key: "main", label: "Main" },
+  { key: "side", label: "Side" },
+  { key: "dessert", label: "Dessert" },
+  { key: "drink", label: "Drink" },
+  { key: "other", label: "Other" },
+] as const;
+export type Course = (typeof COURSES)[number]["key"];
+
+export type PlanItem = {
+  id: string;
+  course: Course;
+  recipe: { id: string; title: string; servings: number; timeMinutes: number | null; coverPhotoUrl: string | null };
+};
+export type Plan = {
+  id: string;
+  name: string;
+  /** "YYYY-MM-DD" or null */
+  date: string | null;
+  notes: string;
+  items: PlanItem[];
+  updatedAt: string;
+};

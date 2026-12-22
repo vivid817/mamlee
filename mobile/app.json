@@ -8,10 +8,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.example.recipebook"
+      "bundleIdentifier": "com.mamlee.cookbook"
     },
     "android": {
-      "package": "com.example.recipebook"
+      "package": "com.mamlee.cookbook"
     },
     "plugins": [
       "expo-router",
