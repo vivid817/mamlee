@@ -1,16 +1,23 @@
 import "../global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import React, { useState } from "react";
-import { ActivityIndicator } from "react-native";
+import React, { useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "../src/auth/AuthContext";
-import { Center } from "../src/components/ui";
 import { colors } from "../src/theme";
+
+// Keep the native splash screen up while we check for a stored session (AuthContext's
+// "loading" phase), so the app goes straight from splash to login/home with no
+// loading spinner flash in between. Called at module scope per expo-splash-screen's docs.
+void SplashScreen.preventAutoHideAsync();
 
 function Routes() {
   const { status } = useAuth();
-  if (status === "loading") return <Center><ActivityIndicator color={colors.primary} /></Center>;
+  useEffect(() => {
+    if (status !== "loading") void SplashScreen.hideAsync();
+  }, [status]);
+  if (status === "loading") return null;
   const signedIn = status === "signedIn";
   return (
     <Stack screenOptions={{ headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, contentStyle: { backgroundColor: colors.bg } }}>
