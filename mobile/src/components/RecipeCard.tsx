@@ -1,27 +1,30 @@
 import { Image } from "expo-image";
 import { Link } from "expo-router";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { photoSrc } from "../api/client";
 import type { Recipe } from "../api/types";
 import { AiBadge } from "./AiBadge";
-import { colors, radius } from "../theme";
+
+// expo-image isn't a core component, so it keeps a plain style instead of className.
+const imgStyle = { width: "100%", aspectRatio: 1 } as const;
 
 export function RecipeCard({ recipe }: { recipe: Recipe }) {
   const src = photoSrc(recipe.coverPhotoUrl);
   const coverIsAi = recipe.photos.find((p) => p.url === recipe.coverPhotoUrl)?.source === "ai";
   return (
     <Link href={{ pathname: "/recipe/[id]", params: { id: recipe.id } }} asChild>
-      <Pressable style={s.card} accessibilityRole="button" accessibilityLabel={recipe.title}>
+      <Pressable className="m-1.5 flex-1 overflow-hidden rounded-card border border-line bg-card"
+        accessibilityRole="button" accessibilityLabel={recipe.title}>
         {src ? (
           <View>
-            <Image source={{ uri: src }} style={s.img} contentFit="cover" />
-            {coverIsAi && <AiBadge style={{ position: "absolute", left: 6, bottom: 6 }} />}
+            <Image source={{ uri: src }} style={imgStyle} contentFit="cover" />
+            {coverIsAi && <AiBadge className="absolute bottom-1.5 left-1.5" />}
           </View>
-        ) : <View style={[s.img, s.noImg]}><Text style={{ fontSize: 32 }}>🍽️</Text></View>}
-        <View style={{ padding: 10 }}>
-          <Text numberOfLines={2} style={s.title}>{recipe.favorite ? "♥ " : ""}{recipe.title}</Text>
-          <Text style={s.meta}>
+        ) : <View className="aspect-square w-full items-center justify-center bg-chip"><Text className="text-[32px]">🍽</Text></View>}
+        <View className="p-2.5">
+          <Text numberOfLines={2} className="text-[15px] font-semibold text-ink">{recipe.favorite ? "♥ " : ""}{recipe.title}</Text>
+          <Text className="mt-1 text-xs text-muted">
             {[recipe.timeMinutes ? `${recipe.timeMinutes} min` : null, `${recipe.servings} servings`].filter(Boolean).join(" · ")}
           </Text>
         </View>
@@ -29,11 +32,3 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
     </Link>
   );
 }
-
-const s = StyleSheet.create({
-  card: { flex: 1, margin: 6, backgroundColor: colors.card, borderRadius: radius, overflow: "hidden", borderWidth: 1, borderColor: colors.border },
-  img: { width: "100%", aspectRatio: 1 },
-  noImg: { backgroundColor: colors.chip, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 15, fontWeight: "600", color: colors.text },
-  meta: { fontSize: 12, color: colors.muted, marginTop: 4 },
-});

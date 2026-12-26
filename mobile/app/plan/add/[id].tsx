@@ -6,20 +6,20 @@ import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, View }
 import { api, photoSrc } from "../../../src/api/client";
 import { COURSES, type Course, type Plan } from "../../../src/api/types";
 import { CoursePicker } from "../../../src/components/CoursePicker";
-import { Button, Field } from "../../../src/components/ui";
-import { colors, radius } from "../../../src/theme";
+import { Button, cx, Field } from "../../../src/components/ui";
+import { colors } from "../../../src/theme";
 
 const isCourse = (v: unknown): v is Course => COURSES.some((c) => c.key === v);
 
 function Tabs({ value, onChange }: { value: "book" | "new"; onChange: (v: "book" | "new") => void }) {
   const tab = (key: "book" | "new", label: string) => (
     <Pressable key={key} onPress={() => onChange(key)} accessibilityRole="tab" accessibilityState={{ selected: value === key }}
-      style={{ flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center", backgroundColor: value === key ? colors.card : "transparent" }}>
-      <Text style={{ fontWeight: "600", color: value === key ? colors.text : colors.muted }}>{label}</Text>
+      className={cx("flex-1 items-center rounded-[10px] py-2.5", value === key ? "bg-card" : "bg-transparent")}>
+      <Text className={cx("font-semibold", value === key ? "text-ink" : "text-muted")}>{label}</Text>
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: "row", backgroundColor: colors.chip, borderRadius: 12, padding: 4, marginBottom: 12 }}>
+    <View className="mb-3 flex-row rounded-xl bg-chip p-1">
       {tab("book", "My recipes")}
       {tab("new", "New recipe")}
     </View>
@@ -74,14 +74,14 @@ export default function AddRecipesToPlan() {
   const header = (
     <View>
       <Tabs value={mode} onChange={setMode} />
-      <Text style={{ color: colors.muted, marginBottom: 6 }}>Add as</Text>
+      <Text className="mb-1.5 text-muted">Add as</Text>
       <CoursePicker value={course} onChange={setCourse} />
     </View>
   );
 
   if (mode === "new") {
     return (
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="p-3.5 pb-10" keyboardShouldPersistTaps="handled">
         <Stack.Screen options={{ title: `Add ${courseLabel}` }} />
         {header}
         <Field label="Dish" value={title} onChangeText={setTitle} placeholder="e.g. Roast potatoes" maxLength={120} editable={!create.isPending} />
@@ -89,7 +89,7 @@ export default function AddRecipesToPlan() {
           placeholder="e.g. extra crispy, cooked in goose fat" editable={!create.isPending} />
         <Button title="✨ Create recipe" loading={create.isPending}
           onPress={() => (title.trim() ? create.mutate() : Alert.alert("Enter the name of the dish"))} />
-        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 12 }}>
+        <Text className="mt-3 text-xs text-muted">
           {create.isPending
             ? "Writing the recipe. This can take 10 to 20 seconds."
             : `The app writes a basic recipe, saves it to your book and adds it to this plan as a ${courseLabel}. You can edit it afterwards.`}
@@ -99,23 +99,23 @@ export default function AddRecipesToPlan() {
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <View className="flex-1">
       <Stack.Screen options={{ title: `Add ${courseLabel}` }} />
       <FlatList
         data={recipes.data}
         keyExtractor={(r) => r.id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 14, paddingBottom: 40 }}
+        contentContainerClassName="p-3.5 pb-10"
         ListHeaderComponent={
           <View>
             {header}
             <Field placeholder="Search your recipes" value={q} onChangeText={setQ} autoCapitalize="none" />
-            {recipes.isLoading && <ActivityIndicator style={{ marginTop: 20 }} color={colors.primary} />}
+            {recipes.isLoading && <ActivityIndicator className="mt-5" color={colors.primary} />}
           </View>
         }
         ListEmptyComponent={recipes.isLoading ? undefined : (
-          <View style={{ alignItems: "center", marginTop: 16 }}>
-            <Text style={{ color: colors.muted, textAlign: "center", marginBottom: 12 }}>
+          <View className="mt-4 items-center">
+            <Text className="mb-3 text-center text-muted">
               {q ? "No recipes match." : "Your recipe book is empty."}
             </Text>
             <Button variant="secondary" title="Create a new recipe instead"
@@ -128,12 +128,11 @@ export default function AddRecipesToPlan() {
           return (
             <Pressable onPress={() => toggle.mutate(item.id)} disabled={toggle.isPending}
               accessibilityRole="checkbox" accessibilityState={{ checked: !!added }}
-              style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, marginBottom: 8, borderRadius: radius, borderWidth: 1,
-                borderColor: added ? colors.primary : colors.border, backgroundColor: colors.card }}>
+              className={cx("mb-2 flex-row items-center gap-2.5 rounded-card border bg-card p-2.5", added ? "border-primary" : "border-line")}>
               {src ? <Image source={{ uri: src }} style={{ width: 48, height: 48, borderRadius: 8 }} />
-                : <View style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: colors.chip }} />}
-              <Text style={{ flex: 1, fontSize: 16, color: colors.text }} numberOfLines={2}>{item.title}</Text>
-              <Text style={{ color: added ? colors.primary : colors.muted, fontWeight: "600" }}>
+                : <View className="h-12 w-12 rounded-lg bg-chip" />}
+              <Text className="flex-1 text-base text-ink" numberOfLines={2}>{item.title}</Text>
+              <Text className={cx("font-semibold", added ? "text-primary" : "text-muted")}>
                 {added ? `✓ ${COURSES.find((c) => c.key === added)!.label}` : "Add"}
               </Text>
             </Pressable>

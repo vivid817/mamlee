@@ -18,19 +18,19 @@ export default function Book() {
   });
 
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+    <View className="flex-1">
+      <View className="px-3.5 pt-2.5">
         <Field placeholder="Search recipes, ingredients, tags" value={q} onChangeText={setQ} autoCapitalize="none" returnKeyType="search" />
-        <View style={{ flexDirection: "row" }}>
+        <View className="flex-row">
           <Chip label="All" selected={!favOnly} onPress={() => setFavOnly(false)} />
           <Chip label="♥ Favorites" selected={favOnly} onPress={() => setFavOnly(true)} />
         </View>
       </View>
       {query.isLoading ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
+        <ActivityIndicator className="mt-10" color={colors.primary} />
       ) : query.isError ? (
-        <View style={{ padding: 24 }}>
-          <Text style={{ color: colors.danger, marginBottom: 12 }}>{(query.error as Error).message}</Text>
+        <View className="p-6">
+          <Text className="mb-3 text-danger">{(query.error as Error).message}</Text>
           <Button title="Retry" onPress={() => void query.refetch()} />
         </View>
       ) : (
@@ -38,13 +38,13 @@ export default function Book() {
           data={query.data}
           keyExtractor={(r) => r.id}
           numColumns={2}
-          contentContainerStyle={{ padding: 8, flexGrow: 1 }}
+          contentContainerClassName="grow p-2"
           renderItem={({ item }) => <RecipeCard recipe={item} />}
           refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
           ListEmptyComponent={
-            <View style={{ alignItems: "center", padding: 32 }}>
-              <Text style={{ fontSize: 40 }}>🍳</Text>
-              <Text style={{ color: colors.muted, textAlign: "center", marginVertical: 12 }}>
+            <View className="items-center p-8">
+              <Text className="text-[40px]">🍳</Text>
+              <Text className="my-3 text-center text-muted">
                 {q || favOnly ? "No recipes match." : "Your recipe book is empty. Take a photo of a dish to get started."}
               </Text>
               {!q && !favOnly && <Button title="Create a recipe" onPress={() => router.push("/new")} />}

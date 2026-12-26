@@ -1,6 +1,10 @@
+import tokens from "./tokens";
+
+// Raw values for places that can't take a className (navigation options, icon/spinner colors).
+const c = tokens.colors;
 export const colors = {
-  bg: "#faf7f2", card: "#ffffff", text: "#2b2118", muted: "#7a6e63",
-  primary: "#e2572b", primaryText: "#ffffff", border: "#e7dfd4",
-  danger: "#c0392b", good: "#2e7d32", chip: "#f1e7da",
+  bg: c.bg, card: c.card, text: c.ink, muted: c.muted,
+  primary: c.primary, primaryText: c["primary-ink"], border: c.line,
+  danger: c.danger, good: c.good, chip: c.chip,
 };
-export const radius = 12;
+export const radius = tokens.radius;

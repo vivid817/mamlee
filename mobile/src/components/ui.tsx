@@ -1,54 +1,64 @@
 import React from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from "react-native";
-import { colors, radius } from "../theme";
+import { ActivityIndicator, Pressable, Text, TextInput, type TextInputProps, View } from "react-native";
+import { colors } from "../theme";
+
+// Merge class lists, skipping falsy entries.
+export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
+
+const buttonVariants = {
+  primary: { box: "bg-primary", text: "text-primary-ink", spinner: colors.primaryText },
+  secondary: { box: "bg-card border border-line", text: "text-ink", spinner: colors.text },
+  danger: { box: "bg-danger", text: "text-primary-ink", spinner: colors.primaryText },
+} as const;
 
 export function Button({ title, onPress, variant = "primary", disabled, loading }: {
-  title: string; onPress: () => void; variant?: "primary" | "secondary" | "danger"; disabled?: boolean; loading?: boolean;
+  title: string; onPress: () => void; variant?: keyof typeof buttonVariants; disabled?: boolean; loading?: boolean;
 }) {
-  const bg = variant === "primary" ? colors.primary : variant === "danger" ? colors.danger : colors.card;
-  const fg = variant === "secondary" ? colors.text : colors.primaryText;
+  const v = buttonVariants[variant];
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
-        variant === "secondary" && { borderWidth: 1, borderColor: colors.border }]}
+      className={cx("items-center justify-center rounded-card px-[18px] py-[13px] active:opacity-80", v.box, disabled && "opacity-50")}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={[s.btnText, { color: fg }]}>{title}</Text>}
+      {loading ? <ActivityIndicator color={v.spinner} /> : <Text className={cx("text-base font-semibold", v.text)}>{title}</Text>}
     </Pressable>
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label?: string }) {
+export function Field({ label, className, ...props }: TextInputProps & { label?: string; className?: string }) {
   return (
-    <View style={{ marginBottom: 12 }}>
-      {label ? <Text style={s.label}>{label}</Text> : null}
-      <TextInput placeholderTextColor={colors.muted} {...props}
-        style={[s.input, props.multiline && { minHeight: 80, textAlignVertical: "top" }, props.style]} />
+    <View className="mb-3">
+      {label ? <Text className="mb-1 text-[13px] text-muted">{label}</Text> : null}
+      <TextInput
+        placeholderTextColor={colors.muted}
+        {...props}
+        className={cx(
+          "rounded-[10px] border border-line bg-card p-[11px] text-base text-ink",
+          props.multiline && "min-h-[80px]",
+          className,
+        )}
+        // textAlignVertical is Android-only and has no Tailwind class.
+        style={[props.multiline ? { textAlignVertical: "top" } : null, props.style]}
+      />
     </View>
   );
 }
 
-export const Heading = ({ children }: { children: React.ReactNode }) => <Text style={s.heading}>{children}</Text>;
+export const Heading = ({ children }: { children: React.ReactNode }) => (
+  <Text className="mb-2 mt-[18px] text-lg font-bold text-ink">{children}</Text>
+);
 
 export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[s.chip, selected && { backgroundColor: colors.primary }]}>
-      <Text style={{ color: selected ? colors.primaryText : colors.text, fontSize: 13 }}>{label}</Text>
+    <Pressable onPress={onPress} disabled={!onPress}
+      className={cx("mb-2 mr-2 rounded-[20px] px-3 py-[7px]", selected ? "bg-primary" : "bg-chip")}>
+      <Text className={cx("text-[13px]", selected ? "text-primary-ink" : "text-ink")}>{label}</Text>
     </Pressable>
   );
 }
 
 export const Center = ({ children }: { children: React.ReactNode }) => (
-  <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: colors.bg }}>{children}</View>
+  <View className="flex-1 items-center justify-center bg-bg p-6">{children}</View>
 );
-
-const s = StyleSheet.create({
-  btn: { paddingVertical: 13, paddingHorizontal: 18, borderRadius: radius, alignItems: "center", justifyContent: "center" },
-  btnText: { fontSize: 16, fontWeight: "600" },
-  label: { fontSize: 13, color: colors.muted, marginBottom: 4 },
-  input: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 11, fontSize: 16, color: colors.text },
-  heading: { fontSize: 18, fontWeight: "700", color: colors.text, marginTop: 18, marginBottom: 8 },
-  chip: { backgroundColor: colors.chip, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, marginRight: 8, marginBottom: 8 },
-});

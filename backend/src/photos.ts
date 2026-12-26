@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
 import sharp from "sharp";
-import { config } from "./config.js";
 import { prisma } from "./db.js";
+import { deleteObject, objectUrl, saveObject } from "./storage.js";
 
 export class ImageError extends Error {}
 
@@ -29,8 +27,7 @@ export async function storePhoto(opts: {
 }) {
   const jpeg = await normalizeImage(opts.data);
   const filename = `${randomUUID()}.jpg`;
-  await fs.mkdir(config.uploadDir, { recursive: true });
-  await fs.writeFile(path.join(config.uploadDir, filename), jpeg);
+  await saveObject(filename, jpeg);
   return prisma.photo.create({
     data: {
       userId: opts.userId,
@@ -43,7 +40,7 @@ export async function storePhoto(opts: {
 }
 
 export async function deletePhotoFile(filename: string) {
-  await fs.rm(path.join(config.uploadDir, path.basename(filename)), { force: true });
+  await deleteObject(filename);
 }
 
-export const photoUrl = (filename: string) => `/photos/${filename}`;
+export const photoUrl = (filename: string) => objectUrl(filename);

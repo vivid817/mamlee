@@ -12,8 +12,24 @@ export const config = {
   openaiImageQuality: process.env.OPENAI_IMAGE_QUALITY ?? "medium",
   uploadDir: path.resolve(process.env.UPLOAD_DIR ?? "uploads"),
   maxImageBytes: 10 * 1024 * 1024,
+  // Object storage (S3-compatible, e.g. Cloudflare R2). When s3Bucket is unset, photos
+  // are stored on local disk under uploadDir instead (used for local dev).
+  s3Bucket: process.env.S3_BUCKET ?? "",
+  s3Region: process.env.S3_REGION ?? "auto",
+  s3Endpoint: process.env.S3_ENDPOINT ?? "",
+  s3AccessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
+  s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "",
+  // Public base URL that serves objects from the bucket (R2 public bucket URL,
+  // or a CDN domain in front of it). Required when s3Bucket is set.
+  s3PublicUrl: process.env.S3_PUBLIC_URL ?? "",
 };
 
 if (!config.jwtSecret || config.jwtSecret.length < 16) {
   throw new Error("JWT_SECRET must be set (at least 16 characters). See .env.example.");
+}
+
+if (config.s3Bucket && (!config.s3Endpoint || !config.s3AccessKeyId || !config.s3SecretAccessKey || !config.s3PublicUrl)) {
+  throw new Error(
+    "S3_BUCKET is set but S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, or S3_PUBLIC_URL is missing.",
+  );
 }

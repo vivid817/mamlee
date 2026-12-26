@@ -20,6 +20,6 @@ export default function EditPlan() {
     },
     onError: (e: Error) => Alert.alert("Could not save", e.message),
   });
-  if (!data) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />;
+  if (!data) return <ActivityIndicator className="mt-10" color={colors.primary} />;
   return <PlanForm initial={data} submitLabel="Save" submitting={save.isPending} onSubmit={(v) => save.mutate(v)} />;
 }

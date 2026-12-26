@@ -44,37 +44,37 @@ export default function Optimize() {
     onError: (e: Error) => Alert.alert("Could not save", e.message),
   });
 
-  if (!recipe) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />;
+  if (!recipe) return <ActivityIndicator className="mt-10" color={colors.primary} />;
 
   if (result) {
     const r = result.recipe;
     const d = diffIngredients(recipe.ingredients, r.ingredients);
     const stepsDiffer = stepsChanged(recipe.steps, r.steps);
     return (
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-        <Text style={{ fontSize: 22, fontWeight: "800", color: colors.text }}>{r.title}</Text>
+      <ScrollView contentContainerClassName="p-4 pb-12">
+        <Text className="text-[22px] font-extrabold text-ink">{r.title}</Text>
         <Heading>What changed</Heading>
-        {result.changes.map((c, i) => <Text key={i} style={{ color: colors.text, paddingVertical: 2 }}>• {c}</Text>)}
+        {result.changes.map((c, i) => <Text key={i} className="py-0.5 text-ink">• {c}</Text>)}
 
         <Heading>Ingredients</Heading>
-        {d.added.map((i, k) => <Text key={`a${k}`} style={{ color: colors.good }}>+ {formatIngredient(i)}</Text>)}
-        {d.removed.map((i, k) => <Text key={`r${k}`} style={{ color: colors.danger, textDecorationLine: "line-through" }}>− {formatIngredient(i)}</Text>)}
-        {d.changed.map((c, k) => <Text key={`c${k}`} style={{ color: colors.text }}>~ {formatIngredient(c.before)} → {formatIngredient(c.after)}</Text>)}
-        {!d.added.length && !d.removed.length && !d.changed.length && <Text style={{ color: colors.muted }}>No ingredient changes.</Text>}
+        {d.added.map((i, k) => <Text key={`a${k}`} className="text-good">+ {formatIngredient(i)}</Text>)}
+        {d.removed.map((i, k) => <Text key={`r${k}`} className="text-danger line-through">− {formatIngredient(i)}</Text>)}
+        {d.changed.map((c, k) => <Text key={`c${k}`} className="text-ink">~ {formatIngredient(c.before)} → {formatIngredient(c.after)}</Text>)}
+        {!d.added.length && !d.removed.length && !d.changed.length && <Text className="text-muted">No ingredient changes.</Text>}
 
         <Heading>Steps {stepsDiffer ? "(updated)" : "(unchanged)"}</Heading>
-        {stepsDiffer && r.steps.map((s, i) => <Text key={i} style={{ color: colors.text, marginBottom: 6 }}>{i + 1}. {s.text}</Text>)}
+        {stepsDiffer && r.steps.map((s, i) => <Text key={i} className="mb-1.5 text-ink">{i + 1}. {s.text}</Text>)}
         {(r.servings !== recipe.servings || r.timeMinutes !== recipe.timeMinutes) && (
-          <Text style={{ color: colors.muted, marginTop: 8 }}>
+          <Text className="mt-2 text-muted">
             Servings {recipe.servings} → {r.servings}. Time {recipe.timeMinutes ?? "?"} → {r.timeMinutes ?? "?"} min.
           </Text>
         )}
 
-        <View style={{ height: 20 }} />
+        <View className="h-5" />
         <Button title="Apply to my recipe" loading={accept.isPending} onPress={() => accept.mutate()} />
-        <View style={{ height: 10 }} />
+        <View className="h-2.5" />
         <Button variant="secondary" title="Try a different goal" onPress={() => setResult(null)} />
-        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 12 }}>
+        <Text className="mt-3 text-xs text-muted">
           {recipe.canRevert ? "You can revert to the original AI version later." : "This replaces the current version."}
         </Text>
       </ScrollView>
@@ -82,14 +82,14 @@ export default function Optimize() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
-      <Text style={{ color: colors.muted, marginBottom: 8 }}>Pick a goal. You will see the proposed changes before anything is saved.</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+    <ScrollView contentContainerClassName="p-4" keyboardShouldPersistTaps="handled">
+      <Text className="mb-2 text-muted">Pick a goal. You will see the proposed changes before anything is saved.</Text>
+      <View className="flex-row flex-wrap">
         {OPTIMIZE_GOALS.map((g) => <Chip key={g.key} label={g.label} selected={goal === g.key} onPress={() => setGoal(g.key)} />)}
       </View>
       {goal === "scale_servings" && <Field label="New number of servings" value={servings} onChangeText={setServings} keyboardType="number-pad" />}
       {goal === "custom" && <Field label="What should change?" value={instructions} onChangeText={setInstructions} multiline placeholder="e.g. make it less spicy and use an air fryer" maxLength={500} />}
-      <View style={{ height: 12 }} />
+      <View className="h-3" />
       <Button title="✨ Suggest changes" loading={propose.isPending} onPress={() => propose.mutate()} />
     </ScrollView>
   );

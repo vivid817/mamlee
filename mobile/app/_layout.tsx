@@ -1,3 +1,4 @@
+import "../global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -27,6 +28,8 @@ function Routes() {
         <Stack.Screen name="plan/[id]" options={{ title: "" }} />
         <Stack.Screen name="plan/edit/[id]" options={{ title: "Edit plan" }} />
         <Stack.Screen name="plan/add/[id]" options={{ title: "Add recipes" }} />
+        <Stack.Screen name="plan/ingredients/[id]" options={{ title: "Ingredients" }} />
+        <Stack.Screen name="plan/shopping/[id]" options={{ title: "Shopping list" }} />
       </Stack.Protected>
     </Stack>
   );

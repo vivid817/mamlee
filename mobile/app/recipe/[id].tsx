@@ -54,8 +54,8 @@ export default function RecipeDetail() {
     onError,
   });
 
-  if (query.isLoading) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />;
-  if (!recipe) return <Text style={{ padding: 20, color: colors.danger }}>{(query.error as Error)?.message ?? "Recipe not found"}</Text>;
+  if (query.isLoading) return <ActivityIndicator className="mt-10" color={colors.primary} />;
+  if (!recipe) return <Text className="p-5 text-danger">{(query.error as Error)?.message ?? "Recipe not found"}</Text>;
 
   const current = recipe.photos.find((p) => p.id === selected) ?? recipe.photos.find((p) => recipe.coverPhotoUrl === p.url) ?? recipe.photos[0];
   const notesDirty = notes !== recipe.notes;
@@ -63,12 +63,12 @@ export default function RecipeDetail() {
     Alert.alert(title, msg, [{ text: "Cancel", style: "cancel" }, { text: label, style: "destructive", onPress: action }]);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerClassName="pb-12" keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{
         title: "",
         headerRight: () => (
           <Text accessibilityRole="button" accessibilityLabel={recipe.favorite ? "Remove from favorites" : "Add to favorites"}
-            onPress={() => patch.mutate({ favorite: !recipe.favorite })} style={{ fontSize: 24, color: colors.primary }}>
+            onPress={() => patch.mutate({ favorite: !recipe.favorite })} className="text-2xl text-primary">
             {recipe.favorite ? "♥" : "♡"}
           </Text>
         ),
@@ -77,44 +77,44 @@ export default function RecipeDetail() {
       {current ? (
         <View>
           <Image source={{ uri: photoSrc(current.url)! }} style={{ width: "100%", aspectRatio: 1.2 }} contentFit="cover" />
-          {current.source === "ai" && <AiBadge style={{ position: "absolute", left: 12, bottom: 12 }} />}
+          {current.source === "ai" && <AiBadge className="absolute bottom-3 left-3" />}
         </View>
       ) : (
-        <View style={{ width: "100%", aspectRatio: 1.6, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <View className="aspect-[1.6] w-full items-center justify-center bg-chip p-6">
           {genPicture.isPending ? (
             <>
               <ActivityIndicator color={colors.primary} />
-              <Text style={{ color: colors.muted, marginTop: 10, textAlign: "center" }}>Creating a picture of this dish. This can take up to a minute.</Text>
+              <Text className="mt-2.5 text-center text-muted">Creating a picture of this dish. This can take up to a minute.</Text>
             </>
           ) : (
             <>
-              <Text style={{ fontSize: 36, marginBottom: 8 }}>🍽️</Text>
+              <Text className="mb-2 text-4xl">🍽️</Text>
               <Button title="✨ Generate picture" onPress={() => genPicture.mutate()} />
-              <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8, textAlign: "center" }}>Or add your own photo below.</Text>
+              <Text className="mt-2 text-center text-xs text-muted">Or add your own photo below.</Text>
             </>
           )}
         </View>
       )}
 
-      <View style={{ padding: 16 }}>
+      <View className="p-4">
         {recipe.photos.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-2">
             {recipe.photos.map((p) => (
-              <Pressable key={p.id} onPress={() => setSelected(p.id)} style={{ marginRight: 8 }} accessibilityLabel="Select photo">
+              <Pressable key={p.id} onPress={() => setSelected(p.id)} className="mr-2" accessibilityLabel="Select photo">
                 <Image source={{ uri: photoSrc(p.url)! }} style={{ width: 64, height: 64, borderRadius: 8, borderWidth: p.id === current?.id ? 2 : 0, borderColor: colors.primary }} />
               </Pressable>
             ))}
           </ScrollView>
         )}
         {current && (
-          <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
+          <View className="mb-2 flex-row gap-2">
             {current.url !== recipe.coverPhotoUrl && <Chip label="Make cover" onPress={() => setCover.mutate(current.id)} />}
             <Chip label="Delete photo" onPress={() => confirm("Delete this photo?", "This cannot be undone.", () => delPhoto.mutate(current.id))} />
             {current.source === "url" && <Chip label="From web · private" />}
             {current.source === "ai" && <Chip label="AI image" />}
           </View>
         )}
-        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+        <View className="flex-row flex-wrap">
           <Chip label="📷 Camera" onPress={async () => { const u = await takePhoto(); if (u) addPhoto.mutate(u); }} />
           <Chip label="🖼️ Library" onPress={async () => { const u = await pickFromLibrary(); if (u) addPhoto.mutate(u); }} />
           <Chip label="🔗 From web" selected={showUrl} onPress={() => setShowUrl((v) => !v)} />
@@ -127,31 +127,31 @@ export default function RecipeDetail() {
           </View>
         )}
 
-        <Text style={{ fontSize: 26, fontWeight: "800", color: colors.text, marginTop: 14 }}>{recipe.title}</Text>
-        <Text style={{ color: colors.muted, marginTop: 4 }}>
+        <Text className="mt-3.5 text-[26px] font-extrabold text-ink">{recipe.title}</Text>
+        <Text className="mt-1 text-muted">
           {[recipe.cuisine, recipe.timeMinutes ? `${recipe.timeMinutes} min` : null, `${recipe.servings} servings`].filter(Boolean).join(" · ")}
         </Text>
-        {recipe.description ? <Text style={{ color: colors.text, marginTop: 8, lineHeight: 21 }}>{recipe.description}</Text> : null}
+        {recipe.description ? <Text className="mt-2 leading-[21px] text-ink">{recipe.description}</Text> : null}
         {recipe.tags.length > 0 && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>{recipe.tags.map((t) => <Chip key={t} label={`#${t}`} />)}</View>
+          <View className="mt-2.5 flex-row flex-wrap">{recipe.tags.map((t) => <Chip key={t} label={`#${t}`} />)}</View>
         )}
 
-        <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
-          <View style={{ flex: 1 }}><Button variant="secondary" title="Edit" onPress={() => router.push({ pathname: "/recipe/edit/[id]", params: { id } })} /></View>
-          <View style={{ flex: 1 }}><Button title="✨ Optimize" onPress={() => router.push({ pathname: "/recipe/optimize/[id]", params: { id } })} /></View>
+        <View className="mt-3.5 flex-row gap-2.5">
+          <View className="flex-1"><Button variant="secondary" title="Edit" onPress={() => router.push({ pathname: "/recipe/edit/[id]", params: { id } })} /></View>
+          <View className="flex-1"><Button title="✨ Optimize" onPress={() => router.push({ pathname: "/recipe/optimize/[id]", params: { id } })} /></View>
         </View>
-        <View style={{ marginTop: 10 }}>
+        <View className="mt-2.5">
           <Button variant="secondary" title="🗓️  Add to plan" onPress={() => router.push({ pathname: "/recipe/plans/[id]", params: { id } })} />
         </View>
 
         <Heading>Ingredients</Heading>
-        {recipe.ingredients.map((i, idx) => <Text key={idx} style={{ fontSize: 16, color: colors.text, paddingVertical: 3 }}>• {formatIngredient(i)}</Text>)}
+        {recipe.ingredients.map((i, idx) => <Text key={idx} className="py-[3px] text-base text-ink">• {formatIngredient(i)}</Text>)}
 
         <Heading>Steps</Heading>
         {recipe.steps.map((s, idx) => (
-          <View key={idx} style={{ flexDirection: "row", marginBottom: 10 }}>
-            <Text style={{ width: 26, fontWeight: "700", color: colors.primary }}>{idx + 1}.</Text>
-            <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, color: colors.text }}>{s.text}</Text>
+          <View key={idx} className="mb-2.5 flex-row">
+            <Text className="w-[26px] font-bold text-primary">{idx + 1}.</Text>
+            <Text className="flex-1 text-base leading-[22px] text-ink">{s.text}</Text>
           </View>
         ))}
 
@@ -159,12 +159,12 @@ export default function RecipeDetail() {
         <Field placeholder="Tweaks, substitutions, what worked…" value={notes} onChangeText={setNotes} multiline />
         {notesDirty && <Button title="Save notes" loading={patch.isPending} onPress={() => patch.mutate({ notes })} />}
 
-        <View style={{ height: 24 }} />
+        <View className="h-6" />
         {recipe.canRevert && (
           <Button variant="secondary" title="Revert to original AI version" loading={revert.isPending}
             onPress={() => confirm("Revert recipe?", "Your title, ingredients and steps go back to the original AI version. Notes and photos are kept.", () => revert.mutate(), "Revert")} />
         )}
-        <View style={{ height: 10 }} />
+        <View className="h-2.5" />
         <Button variant="danger" title="Delete recipe" loading={del.isPending}
           onPress={() => confirm("Delete this recipe?", "The recipe and its photos will be removed.", () => del.mutate())} />
       </View>

@@ -7,7 +7,8 @@ import type { Course } from "../../../src/api/types";
 import { CoursePicker } from "../../../src/components/CoursePicker";
 import { Button } from "../../../src/components/ui";
 import { formatPlanDate } from "../../../src/lib/plans";
-import { colors, radius } from "../../../src/theme";
+import { cx } from "../../../src/components/ui";
+import { colors } from "../../../src/theme";
 
 /** "Add to plan" sheet opened from a recipe. */
 export default function RecipePlans() {
@@ -31,26 +32,26 @@ export default function RecipePlans() {
     onError: (e: Error) => Alert.alert("Could not update the plan", e.message),
   });
 
-  if (plans.isLoading || membership.isLoading) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />;
+  if (plans.isLoading || membership.isLoading) return <ActivityIndicator className="mt-10" color={colors.primary} />;
   const inPlan = new Set((membership.data ?? []).map((m) => m.planId));
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      <Text style={{ color: colors.muted, marginBottom: 6 }}>Add as</Text>
+    <ScrollView contentContainerClassName="p-4 pb-10">
+      <Text className="mb-1.5 text-muted">Add as</Text>
       <CoursePicker value={course} onChange={setCourse} />
-      <Text style={{ color: colors.muted, marginVertical: 8 }}>Tap a plan to add or remove this recipe.</Text>
+      <Text className="my-2 text-muted">Tap a plan to add or remove this recipe.</Text>
       {(plans.data ?? []).map((p) => {
         const on = inPlan.has(p.id);
         return (
           <Pressable key={p.id} onPress={() => toggle.mutate(p.id)} disabled={toggle.isPending}
             accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-            style={{ padding: 14, marginBottom: 8, borderRadius: radius, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: colors.card }}>
-            <Text style={{ fontSize: 16, fontWeight: "600", color: colors.text }}>{on ? "✓ " : ""}{p.name}</Text>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>{formatPlanDate(p.date)} · {p.items.length} recipes</Text>
+            className={cx("mb-2 rounded-card border bg-card p-3.5", on ? "border-primary" : "border-line")}>
+            <Text className="text-base font-semibold text-ink">{on ? "✓ " : ""}{p.name}</Text>
+            <Text className="text-xs text-muted">{formatPlanDate(p.date)} · {p.items.length} recipes</Text>
           </Pressable>
         );
       })}
-      {plans.data?.length === 0 && <Text style={{ color: colors.muted, marginBottom: 12 }}>You have no plans yet.</Text>}
+      {plans.data?.length === 0 && <Text className="mb-3 text-muted">You have no plans yet.</Text>}
       <Button variant="secondary" title="+ New plan" onPress={() => router.push("/plan/new")} />
     </ScrollView>
   );

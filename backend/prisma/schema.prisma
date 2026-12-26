@@ -2,10 +2,8 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Local dev uses SQLite. For production change provider to "postgresql",
-// set DATABASE_URL, and run `prisma migrate dev`. Nothing below is SQLite-specific.
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -76,6 +74,7 @@ model Plan {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   items     PlanItem[]
+  haveIngredients PlanIngredientHave[]
 
   @@index([userId, date])
 }
@@ -91,4 +90,13 @@ model PlanItem {
   createdAt DateTime @default(now())
 
   @@unique([planId, recipeId])
+}
+
+// Ingredients the user already has for a plan. Every other ingredient counts as "need to buy".
+// key is the normalized ingredient name (see src/ingredients.ts).
+model PlanIngredientHave {
+  planId String
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  key    String
+  @@id([planId, key])
 }

@@ -6,7 +6,7 @@ import { Alert, Text, View } from "react-native";
 import { api, photoSrc } from "../src/api/client";
 import type { GenerateResult } from "../src/api/types";
 import { RecipeForm } from "../src/components/RecipeForm";
-import { colors } from "../src/theme";
+import { cx } from "../src/components/ui";
 
 export default function Draft() {
   const router = useRouter();
@@ -23,7 +23,7 @@ export default function Draft() {
     onError: (e: Error) => Alert.alert("Could not save", e.message),
   });
 
-  if (!data) return <Text style={{ padding: 20, color: colors.muted }}>No draft to show.</Text>;
+  if (!data) return <Text className="p-5 text-muted">No draft to show.</Text>;
   const { draft, photo } = data;
   const lowConfidence = draft.confidence < 0.5;
 
@@ -34,13 +34,13 @@ export default function Draft() {
       submitting={save.isPending}
       onSubmit={(content) => save.mutate({ ...content, photoIds: [photo.id], isAiGenerated: true })}
       header={
-        <View style={{ marginBottom: 12 }}>
+        <View className="mb-3">
           <Image source={{ uri: photoSrc(photo.url)! }} style={{ width: "100%", aspectRatio: 1.4, borderRadius: 12 }} contentFit="cover" />
-          <View style={{ backgroundColor: lowConfidence ? "#fdecea" : colors.chip, padding: 10, borderRadius: 10, marginTop: 10 }}>
-            <Text style={{ fontWeight: "600", color: colors.text }}>
+          <View className={cx("mt-2.5 rounded-[10px] p-2.5", lowConfidence ? "bg-[#fdecea]" : "bg-chip")}>
+            <Text className="font-semibold text-ink">
               {lowConfidence ? "Low confidence. " : ""}AI confidence: {Math.round(draft.confidence * 100)}%
             </Text>
-            {draft.caveats.map((c, i) => <Text key={i} style={{ color: colors.muted, marginTop: 4 }}>• {c}</Text>)}
+            {draft.caveats.map((c, i) => <Text key={i} className="mt-1 text-muted">• {c}</Text>)}
           </View>
         </View>
       }

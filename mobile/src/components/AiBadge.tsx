@@ -1,12 +1,14 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import React from "react";
-import { Text, View, type ViewStyle } from "react-native";
+import { View } from "react-native";
+import { cx } from "./ui";
 
-/** Marks a picture as AI-generated so it isn't mistaken for a real photo of the dish. */
-export function AiBadge({ style }: { style?: ViewStyle }) {
+/** Marks a picture as AI-generated so it isn't mistaken for a real photo of the dish. Icon only; the label is for screen readers. */
+export function AiBadge({ className }: { className?: string }) {
   return (
-    <View accessibilityLabel="AI-generated image"
-      style={[{ backgroundColor: "rgba(0,0,0,0.6)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }, style]}>
-      <Text style={{ color: "#fff", fontSize: 11, fontWeight: "600" }}>✨ AI image</Text>
+    <View accessible accessibilityLabel="AI-generated image"
+      className={cx("h-7 w-7 items-center justify-center rounded-full bg-black/60", className)}>
+      <Ionicons name="sparkles" size={15} color="#fff" />
     </View>
   );
 }

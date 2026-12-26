@@ -3,7 +3,6 @@ import { Alert, KeyboardAvoidingView, Platform, Text, View } from "react-native"
 import { api } from "../src/api/client";
 import { useAuth } from "../src/auth/AuthContext";
 import { Button, Field } from "../src/components/ui";
-import { colors } from "../src/theme";
 
 export default function Login() {
   const { signIn } = useAuth();
@@ -31,14 +30,14 @@ export default function Login() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: colors.bg }}>
-      <Text style={{ fontSize: 30, fontWeight: "800", color: colors.text, marginBottom: 4 }}>Recipe Book</Text>
-      <Text style={{ color: colors.muted, marginBottom: 24 }}>Snap a dish. Get the recipe.</Text>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-center bg-bg p-6">
+      <Text className="mb-1 text-[30px] font-extrabold text-ink">iSear</Text>
+      <Text className="mb-6 text-muted">Snap a dish. Get the recipe.</Text>
       {mode === "register" && <Field label="Display name" value={name} onChangeText={setName} />}
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === "login" ? "current-password" : "new-password"} />
       <Button title={mode === "login" ? "Sign in" : "Create account"} onPress={submit} loading={busy} />
-      <View style={{ height: 12 }} />
+      <View className="h-3" />
       <Button variant="secondary" title={mode === "login" ? "New here? Create an account" : "Have an account? Sign in"}
         onPress={() => setMode(mode === "login" ? "register" : "login")} />
     </KeyboardAvoidingView>

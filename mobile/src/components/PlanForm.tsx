@@ -2,7 +2,6 @@ import DateTimePicker, { type DateTimePickerEvent } from "@react-native-communit
 import React, { useState } from "react";
 import { Alert, Platform, ScrollView, Text, View } from "react-native";
 import { formatPlanDate, fromDateString, toDateString } from "../lib/plans";
-import { colors } from "../theme";
 import { Button, Chip, Field } from "./ui";
 
 export type PlanFormValues = { name: string; date: string | null; notes: string };
@@ -48,11 +47,11 @@ export function PlanForm({ initial, submitLabel, submitting, onSubmit, showPrese
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerClassName="p-4 pb-12" keyboardShouldPersistTaps="handled">
       {showPresets && (
         <>
-          <Text style={{ color: colors.muted, marginBottom: 8 }}>Quick start</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 8 }}>
+          <Text className="mb-2 text-muted">Quick start</Text>
+          <View className="mb-2 flex-row flex-wrap">
             {presets().map((p) => (
               <Chip key={p.name} label={p.name} selected={name === p.name}
                 onPress={() => { setName(p.name); setDate(p.date); }} />
@@ -62,9 +61,9 @@ export function PlanForm({ initial, submitLabel, submitting, onSubmit, showPrese
       )}
       <Field label="Name" value={name} onChangeText={setName} placeholder="Christmas 2026" maxLength={120} />
 
-      <Text style={{ fontSize: 13, color: colors.muted, marginBottom: 4 }}>Date</Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <View style={{ flex: 1 }}>
+      <Text className="mb-1 text-[13px] text-muted">Date</Text>
+      <View className="mb-3 flex-row items-center gap-2">
+        <View className="flex-1">
           <Button variant="secondary" title={date ? formatPlanDate(date) : "Pick a date"} onPress={() => setPicking((v) => !v)} />
         </View>
         {date && <Chip label="Clear" onPress={() => { setDate(null); setPicking(false); }} />}
@@ -79,7 +78,7 @@ export function PlanForm({ initial, submitLabel, submitting, onSubmit, showPrese
       )}
 
       <Field label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Guests, timings, dietary needs…" />
-      <View style={{ height: 12 }} />
+      <View className="h-3" />
       <Button title={submitLabel} onPress={submit} loading={submitting} />
     </ScrollView>
   );

@@ -13,6 +13,7 @@ import { hashPassword, verifyPassword } from "./password.js";
 import { registerPlanRoutes } from "./plans.js";
 import { createAiRecipe } from "./recipeStore.js";
 import { deletePhotoFile, ImageError, normalizeImage, photoUrl, storePhoto } from "./photos.js";
+import { storageUsesS3 } from "./storage.js";
 import { generateDishImage } from "./images.js";
 import { fetchImage, FetchError } from "./safeFetch.js";
 import {
@@ -55,13 +56,17 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
   await app.register(jwt, { secret: config.jwtSecret, sign: { expiresIn: "30d" } });
   await app.register(multipart, { limits: { fileSize: config.maxImageBytes, files: 1 } });
-  fs.mkdirSync(config.uploadDir, { recursive: true });
-  await app.register(fastifyStatic, {
-    root: config.uploadDir,
-    prefix: "/photos/",
-    maxAge: "30d",
-    immutable: true,
-  });
+  if (!storageUsesS3) {
+    // Local dev: serve uploaded photos directly from disk. In production, photos
+    // live in an S3-compatible bucket and are served from its own public URL.
+    fs.mkdirSync(config.uploadDir, { recursive: true });
+    await app.register(fastifyStatic, {
+      root: config.uploadDir,
+      prefix: "/photos/",
+      maxAge: "30d",
+      immutable: true,
+    });
+  }
 
   app.setErrorHandler((err: any, _req, reply) => {
     if (err instanceof ZodError) {

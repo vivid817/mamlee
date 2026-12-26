@@ -1,15 +1,17 @@
+import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { api, photoSrc } from "../../src/api/client";
 import { COURSES, type Course, type Plan, type PlanItem } from "../../src/api/types";
 import { CoursePicker } from "../../src/components/CoursePicker";
+import { IngredientsPill } from "../../src/components/PlanIngredients";
 import { Button, Chip, Heading } from "../../src/components/ui";
 import { runSequential } from "../../src/lib/batch";
-import { countdownLabel, formatPlanDate } from "../../src/lib/plans";
-import { colors, radius } from "../../src/theme";
+import { countdownLabel, formatPlanDate, fromDateString, toDateString } from "../../src/lib/plans";
+import { colors } from "../../src/theme";
 
 export default function PlanDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,6 +20,7 @@ export default function PlanDetail() {
   const q = useQuery({ queryKey: ["plan", id], queryFn: () => api.getPlan(id) });
   const [editing, setEditing] = useState<string | null>(null); // item whose course is being changed
   const [picProgress, setPicProgress] = useState<{ done: number; total: number } | null>(null);
+  const [picking, setPicking] = useState(false);
 
   async function generateMissingPictures(missing: PlanItem[]) {
     const result = await runSequential(
@@ -52,6 +55,10 @@ export default function PlanDetail() {
     onSuccess: (p) => { onPlan(p); setEditing(null); }, onError,
   });
   const remove = useMutation({ mutationFn: (itemId: string) => api.removeFromPlan(id, itemId), onSuccess: onPlan, onError });
+  const setDate = useMutation({
+    mutationFn: (date: string | null) => api.updatePlan(id, { date }),
+    onSuccess: onPlan, onError,
+  });
   const del = useMutation({
     mutationFn: () => api.deletePlan(id),
     onSuccess: () => {
@@ -63,35 +70,41 @@ export default function PlanDetail() {
     onError,
   });
 
-  if (q.isLoading) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />;
+  if (q.isLoading) return <ActivityIndicator className="mt-10" color={colors.primary} />;
   const plan = q.data;
-  if (!plan) return <Text style={{ padding: 20, color: colors.danger }}>{(q.error as Error)?.message ?? "Plan not found"}</Text>;
+  if (!plan) return <Text className="p-5 text-danger">{(q.error as Error)?.message ?? "Plan not found"}</Text>;
 
   const countdown = countdownLabel(plan.date);
+
+  function onPickDate(e: DateTimePickerEvent, d?: Date) {
+    // Android shows a dialog that closes itself; iOS shows an inline calendar.
+    if (Platform.OS === "android") setPicking(false);
+    if (e.type === "set" && d) setDate.mutate(toDateString(d));
+  }
 
   const row = (item: PlanItem) => {
     const src = photoSrc(item.recipe.coverPhotoUrl);
     return (
-      <View key={item.id} style={{ backgroundColor: colors.card, borderRadius: radius, borderWidth: 1, borderColor: colors.border, marginBottom: 8, padding: 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Pressable style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }} accessibilityRole="button"
+      <View key={item.id} className="mb-2 rounded-card border border-line bg-card p-2.5">
+        <View className="flex-row items-center gap-2.5">
+          <Pressable className="flex-1 flex-row items-center gap-2.5" accessibilityRole="button"
             onPress={() => router.push({ pathname: "/recipe/[id]", params: { id: item.recipe.id } })}>
             {src ? <Image source={{ uri: src }} style={{ width: 52, height: 52, borderRadius: 8 }} />
-              : <View style={{ width: 52, height: 52, borderRadius: 8, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center" }}><Text>🍽️</Text></View>}
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: "600", color: colors.text }} numberOfLines={2}>{item.recipe.title}</Text>
-              <Text style={{ color: colors.muted, fontSize: 12 }}>
+              : <View className="h-[52px] w-[52px] items-center justify-center rounded-lg bg-chip"><Text>🍽️</Text></View>}
+            <View className="flex-1">
+              <Text className="text-base font-semibold text-ink" numberOfLines={2}>{item.recipe.title}</Text>
+              <Text className="text-xs text-muted">
                 {[item.recipe.timeMinutes ? `${item.recipe.timeMinutes} min` : null, `${item.recipe.servings} servings`].filter(Boolean).join(" · ")}
               </Text>
             </View>
           </Pressable>
           <Text accessibilityRole="button" accessibilityLabel="Change course" onPress={() => setEditing(editing === item.id ? null : item.id)}
-            style={{ color: colors.primary, paddingHorizontal: 6 }}>Course</Text>
+            className="px-1.5 text-primary">Course</Text>
           <Text accessibilityRole="button" accessibilityLabel={`Remove ${item.recipe.title} from plan`}
-            onPress={() => remove.mutate(item.id)} style={{ color: colors.danger, fontSize: 22, paddingHorizontal: 6 }}>×</Text>
+            onPress={() => remove.mutate(item.id)} className="px-1.5 text-[22px] text-danger">×</Text>
         </View>
         {editing === item.id && (
-          <View style={{ marginTop: 10 }}>
+          <View className="mt-2.5">
             <CoursePicker value={item.course} onChange={(course) => setCourse.mutate({ itemId: item.id, course })} />
           </View>
         )}
@@ -100,28 +113,45 @@ export default function PlanDetail() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
+    <ScrollView contentContainerClassName="p-4 pb-12">
       <Stack.Screen options={{
         title: "",
         headerRight: () => (
           <Text accessibilityRole="button" onPress={() => router.push({ pathname: "/plan/edit/[id]", params: { id } })}
-            style={{ color: colors.primary, fontSize: 16 }}>Edit</Text>
+            className="text-base text-primary">Edit</Text>
         ),
       }} />
-      <Text style={{ fontSize: 26, fontWeight: "800", color: colors.text }}>{plan.name}</Text>
-      <View style={{ flexDirection: "row", alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
-        <Text style={{ color: colors.muted, marginRight: 8 }}>{formatPlanDate(plan.date)}</Text>
-        {countdown && <Chip label={countdown} />}
+      <Text className="text-[26px] font-extrabold text-ink">{plan.name}</Text>
+      <View className="mt-1.5 flex-row flex-wrap items-center justify-between gap-2">
+        <Pressable accessibilityRole="button" accessibilityLabel="Change the plan's date" onPress={() => setPicking((v) => !v)}
+          className="flex-row flex-wrap items-center">
+          <Text className="mr-2 text-muted underline">{formatPlanDate(plan.date)}</Text>
+          {countdown && <Chip label={countdown} />}
+        </Pressable>
+        <IngredientsPill plan={plan} />
       </View>
-      {plan.notes ? <Text style={{ color: colors.text, marginTop: 8, lineHeight: 21 }}>{plan.notes}</Text> : null}
+      {picking && (
+        <View className="mt-1.5">
+          <DateTimePicker
+            mode="date"
+            value={plan.date ? fromDateString(plan.date) : new Date()}
+            display={Platform.OS === "ios" ? "inline" : "default"}
+            onChange={onPickDate}
+          />
+          {plan.date && (
+            <Chip label="Clear date" onPress={() => { setDate.mutate(null); setPicking(false); }} />
+          )}
+        </View>
+      )}
+      {plan.notes ? <Text className="mt-2 leading-[21px] text-ink">{plan.notes}</Text> : null}
 
       {(() => {
         const missing = plan.items.filter((i) => !i.recipe.coverPhotoUrl);
         if (picProgress) {
           return (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, padding: 12, borderRadius: radius, backgroundColor: colors.chip }}>
+            <View className="mt-3.5 flex-row items-center gap-2.5 rounded-card bg-chip p-3">
               <ActivityIndicator color={colors.primary} />
-              <Text style={{ color: colors.text, flex: 1 }}>
+              <Text className="flex-1 text-ink">
                 Creating pictures: {Math.min(picProgress.done + 1, picProgress.total)} of {picProgress.total}. Each takes up to a minute.
               </Text>
             </View>
@@ -129,7 +159,7 @@ export default function PlanDetail() {
         }
         if (!missing.length) return null;
         return (
-          <View style={{ marginTop: 14 }}>
+          <View className="mt-3.5">
             <Button variant="secondary" title={`✨ Generate missing pictures (${missing.length})`}
               onPress={() => Alert.alert(
                 "Generate pictures?",
@@ -144,20 +174,20 @@ export default function PlanDetail() {
         const items = plan.items.filter((i) => i.course === c.key);
         return (
           <View key={c.key}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View className="flex-row items-center justify-between">
               <Heading>{c.label}</Heading>
               <Pressable accessibilityRole="button" accessibilityLabel={`Add ${c.label.toLowerCase()}`} hitSlop={8}
                 onPress={() => router.push({ pathname: "/plan/add/[id]", params: { id, course: c.key } })}
-                style={{ backgroundColor: colors.chip, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, marginTop: 10 }}>
-                <Text style={{ color: colors.primary, fontWeight: "600" }}>+ Add</Text>
+                className="mt-2.5 rounded-2xl bg-chip px-3 py-1.5">
+                <Text className="font-semibold text-primary">+ Add</Text>
               </Pressable>
             </View>
-            {items.length ? items.map(row) : <Text style={{ color: colors.muted, marginBottom: 4 }}>Nothing yet</Text>}
+            {items.length ? items.map(row) : <Text className="mb-1 text-muted">Nothing yet</Text>}
           </View>
         );
       })}
 
-      <View style={{ height: 28 }} />
+      <View className="h-7" />
       <Button variant="danger" title="Delete plan" loading={del.isPending}
         onPress={() => Alert.alert("Delete this plan?", "The recipes stay in your recipe book.", [
           { text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => del.mutate() },

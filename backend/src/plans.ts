@@ -2,8 +2,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { generateRecipeFromText } from "./ai.js";
 import { prisma } from "./db.js";
+import { mergeIngredients } from "./ingredients.js";
 import { photoUrl } from "./photos.js";
 import { createAiRecipe } from "./recipeStore.js";
+import { ingredientSchema } from "./schemas.js";
 
 export const COURSES = ["starter", "main", "side", "dessert", "drink", "other"] as const;
 const MAX_ITEMS_PER_PLAN = 100;
@@ -31,6 +33,7 @@ const generateItemSchema = z.object({
   servings: z.number().int().min(1).max(100).optional(),
 }).strict();
 const itemUpdateSchema = z.object({ course: z.enum(COURSES) }).strict();
+const haveSchema = z.object({ key: z.string().min(1).max(200), have: z.boolean() }).strict();
 const idParams = z.object({ id: z.string().min(1) });
 const itemParams = z.object({ id: z.string().min(1), itemId: z.string().min(1) });
 
@@ -62,6 +65,18 @@ function serialize(p: PlanFull) {
       },
     })),
   };
+}
+
+const ingredientList = z.array(ingredientSchema);
+
+/** Every ingredient in the plan's recipes, merged, with whether the user already has it. */
+async function planIngredients(plan: PlanFull) {
+  const sources = plan.items.map((i) => {
+    const parsed = ingredientList.safeParse(i.recipe.ingredients);
+    return { recipeTitle: i.recipe.title, ingredients: parsed.success ? parsed.data : [] };
+  });
+  const have = new Set((await prisma.planIngredientHave.findMany({ where: { planId: plan.id } })).map((h) => h.key));
+  return mergeIngredients(sources).map((m) => ({ ...m, have: have.has(m.key) }));
 }
 
 export function registerPlanRoutes(
@@ -180,5 +195,27 @@ export function registerPlanRoutes(
     if (!recipe) return reply.code(404).send({ error: "Recipe not found" });
     const items = await prisma.planItem.findMany({ where: { recipeId: id }, select: { planId: true, id: true } });
     return items;
+  });
+
+  app.get("/plans/:id/ingredients", { preHandler: auth }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    const plan = await loadPlan(id, uid(req));
+    return plan ? planIngredients(plan) : reply.code(404).send({ error: "Plan not found" });
+  });
+
+  // Mark an ingredient as already owned (have: true) or as needing to be bought (have: false).
+  app.put("/plans/:id/ingredients/have", { preHandler: auth }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    const body = haveSchema.parse(req.body);
+    const plan = await loadPlan(id, uid(req));
+    if (!plan) return reply.code(404).send({ error: "Plan not found" });
+    // Only accept keys that are really in the plan, so the table can't be filled with junk.
+    if (!(await planIngredients(plan)).some((i) => i.key === body.key)) {
+      return reply.code(404).send({ error: "Ingredient not found in this plan" });
+    }
+    const where = { planId_key: { planId: id, key: body.key } };
+    if (body.have) await prisma.planIngredientHave.upsert({ where, create: { planId: id, key: body.key }, update: {} });
+    else await prisma.planIngredientHave.deleteMany({ where: { planId: id, key: body.key } });
+    return planIngredients(plan);
   });
 }

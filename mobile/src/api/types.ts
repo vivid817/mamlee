@@ -66,3 +66,15 @@ export type Plan = {
   items: PlanItem[];
   updatedAt: string;
 };
+/** One ingredient of a plan, merged across all its recipes. */
+export type PlanIngredient = {
+  /** Normalized name; identifies the ingredient when flagging it. */
+  key: string;
+  name: string;
+  /** Totals, e.g. ["1.5 kg"] or ["2 cup", "100 g"] when units can't be combined. May be empty. */
+  amounts: string[];
+  /** Titles of the recipes that use it. */
+  recipes: string[];
+  /** true = already in the kitchen, false = needs to be bought. */
+  have: boolean;
+};

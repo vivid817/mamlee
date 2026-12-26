@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "Recipe Book",
-    "slug": "recipe-book",
+    "name": "iSear",
+    "slug": "isear",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "recipebook",
+    "scheme": "isear",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.mamlee.cookbook"
+      "bundleIdentifier": "com.mamlee.isear"
     },
     "android": {
-      "package": "com.mamlee.cookbook"
+      "package": "com.mamlee.isear"
     },
     "plugins": [
       "expo-router",
@@ -19,8 +19,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Recipe Book to choose food photos from your library.",
-          "cameraPermission": "Allow Recipe Book to take photos of your food."
+          "photosPermission": "Allow iSear to choose food photos from your library.",
+          "cameraPermission": "Allow iSear to take photos of your food."
         }
       ]
     ]

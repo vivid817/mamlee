@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import type { RecipeContent } from "../api/types";
 import { parseTags } from "../lib/diff";
-import { colors } from "../theme";
 import { Button, Field, Heading } from "./ui";
 
 type Props = {
@@ -45,46 +44,46 @@ export function RecipeForm({ initial, submitLabel, submitting, onSubmit, header 
     setIngs((cur) => cur.map((x, i) => (i === idx ? { ...x, ...patch } : x)));
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerClassName="p-4 pb-12" keyboardShouldPersistTaps="handled">
       {header}
       <Field label="Title" value={title} onChangeText={setTitle} />
       <Field label="Description" value={description} onChangeText={setDescription} multiline />
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 1 }}><Field label="Servings" value={servings} onChangeText={setServings} keyboardType="number-pad" /></View>
-        <View style={{ flex: 1 }}><Field label="Time (min)" value={time} onChangeText={setTime} keyboardType="number-pad" /></View>
+      <View className="flex-row gap-2.5">
+        <View className="flex-1"><Field label="Servings" value={servings} onChangeText={setServings} keyboardType="number-pad" /></View>
+        <View className="flex-1"><Field label="Time (min)" value={time} onChangeText={setTime} keyboardType="number-pad" /></View>
       </View>
       <Field label="Cuisine" value={cuisine} onChangeText={setCuisine} />
       <Field label="Tags (comma separated)" value={tags} onChangeText={setTags} autoCapitalize="none" />
 
       <Heading>Ingredients</Heading>
-      <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 8 }}>Quantities are estimates from the photo. Adjust them to taste.</Text>
+      <Text className="mb-2 text-xs text-muted">Quantities are estimates from the photo. Adjust them to taste.</Text>
       {ings.map((ing, idx) => (
-        <View key={idx} style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}>
-          <View style={{ width: 62 }}><Field placeholder="Qty" value={ing.quantity} onChangeText={(v) => setIng(idx, { quantity: v })} /></View>
-          <View style={{ width: 66 }}><Field placeholder="Unit" value={ing.unit} onChangeText={(v) => setIng(idx, { unit: v })} autoCapitalize="none" /></View>
-          <View style={{ flex: 1 }}><Field placeholder="Ingredient" value={ing.name} onChangeText={(v) => setIng(idx, { name: v })} /></View>
+        <View key={idx} className="flex-row items-start gap-1.5">
+          <View className="w-[62px]"><Field placeholder="Qty" value={ing.quantity} onChangeText={(v) => setIng(idx, { quantity: v })} /></View>
+          <View className="w-[66px]"><Field placeholder="Unit" value={ing.unit} onChangeText={(v) => setIng(idx, { unit: v })} autoCapitalize="none" /></View>
+          <View className="flex-1"><Field placeholder="Ingredient" value={ing.name} onChangeText={(v) => setIng(idx, { name: v })} /></View>
           <Text accessibilityRole="button" accessibilityLabel="Remove ingredient"
             onPress={() => setIngs((c) => c.filter((_, i) => i !== idx))}
-            style={{ color: colors.danger, fontSize: 22, paddingHorizontal: 6, paddingTop: 8 }}>×</Text>
+            className="px-1.5 pt-2 text-[22px] text-danger">×</Text>
         </View>
       ))}
       <Button variant="secondary" title="+ Add ingredient" onPress={() => setIngs((c) => [...c, { name: "", quantity: "", unit: "", note: "" }])} />
 
       <Heading>Steps</Heading>
       {steps.map((t, idx) => (
-        <View key={idx} style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}>
-          <Text style={{ width: 22, paddingTop: 12, color: colors.muted }}>{idx + 1}.</Text>
-          <View style={{ flex: 1 }}>
+        <View key={idx} className="flex-row items-start gap-1.5">
+          <Text className="w-[22px] pt-3 text-muted">{idx + 1}.</Text>
+          <View className="flex-1">
             <Field multiline value={t} onChangeText={(v) => setSteps((c) => c.map((x, i) => (i === idx ? v : x)))} />
           </View>
           <Text accessibilityRole="button" accessibilityLabel="Remove step"
             onPress={() => setSteps((c) => c.filter((_, i) => i !== idx))}
-            style={{ color: colors.danger, fontSize: 22, paddingHorizontal: 6, paddingTop: 8 }}>×</Text>
+            className="px-1.5 pt-2 text-[22px] text-danger">×</Text>
         </View>
       ))}
       <Button variant="secondary" title="+ Add step" onPress={() => setSteps((c) => [...c, ""])} />
 
-      <View style={{ height: 24 }} />
+      <View className="h-6" />
       <Button title={submitLabel} onPress={submit} loading={submitting} />
     </ScrollView>
   );

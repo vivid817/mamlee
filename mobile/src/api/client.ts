@@ -2,7 +2,7 @@ import { File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import type {
-  Course, GenerateResult, OptimizeGoal, OptimizeResult, Plan, Recipe, RecipeContent,
+  Course, GenerateResult, OptimizeGoal, OptimizeResult, Plan, PlanIngredient, Recipe, RecipeContent,
 } from "./types";
 
 // Set EXPO_PUBLIC_API_URL to your computer's LAN address when testing on a real phone,
@@ -126,6 +126,9 @@ export const api = {
   updatePlan: (id: string, p: { name?: string; date?: string | null; notes?: string }) =>
     request<Plan>("PATCH", `/plans/${id}`, p),
   deletePlan: (id: string) => request<void>("DELETE", `/plans/${id}`),
+  planIngredients: (id: string) => request<PlanIngredient[]>("GET", `/plans/${id}/ingredients`),
+  setIngredientHave: (id: string, key: string, have: boolean) =>
+    request<PlanIngredient[]>("PUT", `/plans/${id}/ingredients/have`, { key, have }),
   addToPlan: (planId: string, recipeId: string, course: Course) =>
     request<Plan>("POST", `/plans/${planId}/items`, { recipeId, course }),
   setItemCourse: (planId: string, itemId: string, course: Course) =>
