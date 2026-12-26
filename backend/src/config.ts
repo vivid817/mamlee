@@ -12,6 +12,12 @@ export const config = {
   openaiImageQuality: process.env.OPENAI_IMAGE_QUALITY ?? "medium",
   uploadDir: path.resolve(process.env.UPLOAD_DIR ?? "uploads"),
   maxImageBytes: 10 * 1024 * 1024,
+  // Number of recipes per user that get a picture auto-generated for free on creation.
+  // After this, users must tap "Generate picture" themselves.
+  autoGeneratePictureLimit: Number(process.env.AUTO_GENERATE_PICTURE_LIMIT ?? 5),
+  // Number of recipes per user that get calories auto-estimated for free on creation.
+  // After this, users must tap "Estimate calories" themselves.
+  autoEstimateCaloriesLimit: Number(process.env.AUTO_ESTIMATE_CALORIES_LIMIT ?? 5),
   // Object storage (S3-compatible, e.g. Cloudflare R2). When s3Bucket is unset, photos
   // are stored on local disk under uploadDir instead (used for local dev).
   s3Bucket: process.env.S3_BUCKET ?? "",

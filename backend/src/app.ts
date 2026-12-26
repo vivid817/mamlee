@@ -6,12 +6,14 @@ import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import fs from "node:fs";
 import { z, ZodError } from "zod";
-import { AiOutputError, AiUnavailableError, generateRecipeFromImage, generateRecipeFromText, optimizeRecipe } from "./ai.js";
+import {
+  AiOutputError, AiUnavailableError, estimateCalories, generateRecipeFromImage, generateRecipeFromText, optimizeRecipe,
+} from "./ai.js";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { registerPlanRoutes } from "./plans.js";
-import { createAiRecipe } from "./recipeStore.js";
+import { createAiRecipe, maybeAutoEstimateCalories, maybeAutoGeneratePicture } from "./recipeStore.js";
 import { deletePhotoFile, ImageError, normalizeImage, photoUrl, storePhoto } from "./photos.js";
 import { storageUsesS3 } from "./storage.js";
 import { generateDishImage } from "./images.js";
@@ -40,11 +42,51 @@ async function loadRecipe(id: string, userId: string) {
   });
 }
 
-function serialize(r: NonNullable<RecipeWithPhotos>) {
-  const photos = r.photos.map((p) => ({ id: p.id, url: photoUrl(p.filename), source: p.source }));
+/** Read-only lookup for viewing a recipe: the owner can view it regardless of
+ * visibility, anyone else only if it is public. Never use this for mutations. */
+async function loadViewableRecipe(id: string, userId: string) {
+  return prisma.recipe.findFirst({
+    where: { id, OR: [{ userId }, { visibility: "public" }] },
+    include: { photos: { orderBy: { createdAt: "asc" } }, user: { select: { displayName: true } } },
+  });
+}
+
+function serialize(r: NonNullable<RecipeWithPhotos> & { user?: { displayName: string } }, viewerId?: string) {
+  const isOwner = viewerId === undefined || viewerId === r.userId;
+  const photos = (isOwner ? r.photos : r.photos.filter((p) => p.source !== "url"))
+    .map((p) => ({ id: p.id, url: photoUrl(p.filename), source: p.source }));
   const cover = photos.find((p) => p.id === r.coverPhotoId) ?? photos[0] ?? null;
-  const { originalData, ...rest } = r;
-  return { ...rest, photos, coverPhotoUrl: cover?.url ?? null, canRevert: originalData != null };
+  const { originalData, notes, user, ...rest } = r;
+  return {
+    ...rest,
+    notes: isOwner ? notes : "",
+    photos,
+    coverPhotoUrl: cover?.url ?? null,
+    canRevert: isOwner && originalData != null,
+    isOwner,
+    // Only present (and only needed) when viewing someone else's public recipe.
+    author: isOwner ? undefined : (user ? { displayName: user.displayName } : undefined),
+  };
+}
+
+type FeedRecipe = NonNullable<RecipeWithPhotos> & { user: { displayName: string } };
+
+/**
+ * Serializes a public recipe for the cross-user Home feed. Unlike serialize(), this
+ * never exposes the owner's private notes, email, or "url"-sourced photos (saved from
+ * the web, schema-documented as private-only even when the recipe itself is public).
+ */
+function serializeFeedItem(r: FeedRecipe) {
+  const photos = r.photos.filter((p) => p.source !== "url").map((p) => ({ id: p.id, url: photoUrl(p.filename), source: p.source }));
+  const cover = photos.find((p) => p.id === r.coverPhotoId) ?? photos[0] ?? null;
+  return {
+    id: r.id, title: r.title, description: r.description, cuisine: r.cuisine,
+    servings: r.servings, timeMinutes: r.timeMinutes, tags: r.tags,
+    caloriesTotal: r.caloriesTotal, caloriesPerServing: r.caloriesPerServing,
+    photos, coverPhotoUrl: cover?.url ?? null,
+    author: { displayName: r.user.displayName },
+    updatedAt: r.updatedAt,
+  };
 }
 
 const idParams = z.object({ id: z.string().min(1) });
@@ -159,12 +201,14 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     }).strict().parse(req.body);
     const content = await generateRecipeFromText(body);
     const recipe = await prisma.$transaction((tx) => createAiRecipe(tx, uid(req), content));
+    await maybeAutoGeneratePicture(prisma, uid(req), recipe);
+    await maybeAutoEstimateCalories(prisma, uid(req), recipe);
     return reply.code(201).send(serialize((await loadRecipe(recipe.id, uid(req)))!));
   });
 
   // ---------- recipe book ----------
   app.post("/recipes", { preHandler: auth }, async (req, reply) => {
-    const { photoIds, isAiGenerated, notes, ...content } = createRecipeSchema.parse(req.body);
+    const { photoIds, isAiGenerated, notes, visibility, ...content } = createRecipeSchema.parse(req.body);
     const userId = uid(req);
     const photos = photoIds.length
       ? await prisma.photo.findMany({ where: { id: { in: photoIds }, userId, recipeId: null } })
@@ -175,7 +219,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     const recipe = await prisma.$transaction(async (tx) => {
       const created = await tx.recipe.create({
         data: {
-          userId, notes,
+          userId, notes, visibility,
           title: content.title, description: content.description, cuisine: content.cuisine,
           servings: content.servings, timeMinutes: content.timeMinutes,
           ingredients: content.ingredients, steps: content.steps, tags: content.tags,
@@ -188,6 +232,8 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       }
       return created;
     });
+    if (photoIds.length === 0) await maybeAutoGeneratePicture(prisma, userId, recipe);
+    await maybeAutoEstimateCalories(prisma, userId, recipe);
     return reply.code(201).send(serialize((await loadRecipe(recipe.id, userId))!));
   });
 
@@ -214,13 +260,27 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
           ...(r.ingredients as { name: string }[]).map((i) => i.name)].join("\n").toLowerCase();
         return hay.includes(needle);
       })
-      .map(serialize);
+      .map((r) => serialize(r));
+  });
+
+  // ---------- home feed (public recipes from all users) ----------
+  app.get("/feed", { preHandler: auth }, async () => {
+    const rows = await prisma.recipe.findMany({
+      where: { visibility: "public" },
+      include: { photos: { orderBy: { createdAt: "asc" } }, user: { select: { displayName: true } } },
+      // Placeholder ranking: most recently updated first. A real ranking
+      // algorithm can replace this ordering (and this query) later.
+      orderBy: { updatedAt: "desc" },
+      take: 100,
+    });
+    return rows.map(serializeFeedItem);
   });
 
   app.get("/recipes/:id", { preHandler: auth }, async (req, reply) => {
     const { id } = idParams.parse(req.params);
-    const r = await loadRecipe(id, uid(req));
-    return r ? serialize(r) : reply.code(404).send({ error: "Recipe not found" });
+    const userId = uid(req);
+    const r = await loadViewableRecipe(id, userId);
+    return r ? serialize(r, userId) : reply.code(404).send({ error: "Recipe not found" });
   });
 
   app.patch("/recipes/:id", { preHandler: auth }, async (req, reply) => {
@@ -304,6 +364,29 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       await prisma.recipe.update({ where: { id }, data: { coverPhotoId: photo.id } });
     } finally {
       generatingPictures.delete(id);
+    }
+    return reply.code(201).send(serialize((await loadRecipe(id, uid(req)))!));
+  });
+
+  // Estimate (or re-estimate) calories for a recipe. Unlike pictures, this can be
+  // called again later (e.g. after editing ingredients) since it's just a text call.
+  const estimatingCalories = new Set<string>();
+  app.post("/recipes/:id/calories", {
+    preHandler: auth,
+    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+  }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    const r = await loadRecipe(id, uid(req));
+    if (!r) return reply.code(404).send({ error: "Recipe not found" });
+    if (estimatingCalories.has(id)) return reply.code(409).send({ error: "Calories are already being estimated" });
+    estimatingCalories.add(id);
+    try {
+      const { caloriesTotal, caloriesPerServing } = await estimateCalories({
+        title: r.title, servings: r.servings, ingredients: r.ingredients,
+      });
+      await prisma.recipe.update({ where: { id }, data: { caloriesTotal, caloriesPerServing } });
+    } finally {
+      estimatingCalories.delete(id);
     }
     return reply.code(201).send(serialize((await loadRecipe(id, uid(req)))!));
   });

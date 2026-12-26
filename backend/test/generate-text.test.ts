@@ -27,7 +27,7 @@ describe("POST /recipes/generate-from-text", () => {
     expect(res.statusCode).toBe(201);
     const r = res.json();
     expect(gen).toHaveBeenCalledWith({ title: "carbonara", description: "no cream" });
-    expect(r).toMatchObject({ title: "Classic carbonara", canRevert: true, photos: [], visibility: "private" });
+    expect(r).toMatchObject({ title: "Classic carbonara", canRevert: true, photos: [], visibility: "public" });
     expect((await app.inject({ url: "/recipes", headers: h() })).json().map((x: any) => x.id)).toContain(r.id);
   });
 

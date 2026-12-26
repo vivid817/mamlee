@@ -48,11 +48,19 @@ export const optimizeResultSchema = z.object({
   changes: z.array(z.string().max(300)).max(30).default([]),
 });
 
+export const caloriesResultSchema = z.object({
+  caloriesTotal: z.number().int().min(0).max(100_000),
+  caloriesPerServing: z.number().int().min(0).max(20_000),
+});
+
+export const visibilitySchema = z.enum(["public", "private"]);
+
 export const recipeUpdateSchema = recipeContentSchema
   .partial()
   .extend({
     notes: z.string().max(10_000).optional(),
     favorite: z.boolean().optional(),
+    visibility: visibilitySchema.optional(),
   })
   .strict();
 
@@ -61,6 +69,8 @@ export const createRecipeSchema = recipeContentSchema.extend({
   photoIds: z.array(z.string()).max(20).default([]),
   // keep the AI-generated snapshot so the user can revert
   isAiGenerated: z.boolean().default(false),
+  // Recipes are public by default; the user can mark a recipe private on creation or later.
+  visibility: visibilitySchema.default("public"),
 });
 
 export const credentialsSchema = z.object({

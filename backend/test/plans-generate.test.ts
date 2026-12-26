@@ -39,7 +39,7 @@ describe("POST /plans/:id/items/generate", () => {
     expect(updated.items[0]).toMatchObject({ course: "side", recipe: { id: recipeId, title: "Roast potatoes" } });
 
     const recipe = (await app.inject({ url: `/recipes/${recipeId}`, headers: h(a) })).json();
-    expect(recipe).toMatchObject({ title: "Roast potatoes", canRevert: true, visibility: "private" });
+    expect(recipe).toMatchObject({ title: "Roast potatoes", canRevert: true, visibility: "public" });
     expect((await app.inject({ url: "/recipes", headers: h(a) })).json().some((r: any) => r.id === recipeId)).toBe(true);
   });
 

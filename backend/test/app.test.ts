@@ -115,14 +115,28 @@ describe("generate -> save -> edit -> optimize -> revert", () => {
 });
 
 describe("ownership", () => {
-  it("hides one user's recipes and photos from another", async () => {
+  it("allows viewing a public recipe, but blocks edits, deletes, and photos from another user", async () => {
     const mine = (await app.inject({ method: "POST", url: "/recipes", headers: authz(token), payload: recipeBody })).json();
+    expect(mine.visibility).toBe("public"); // recipes are public by default
     const h = authz(token2);
-    expect((await app.inject({ url: `/recipes/${mine.id}`, headers: h })).statusCode).toBe(404);
+    const viewed = await app.inject({ url: `/recipes/${mine.id}`, headers: h });
+    expect(viewed.statusCode).toBe(200);
+    expect(viewed.json()).toMatchObject({ isOwner: false, notes: "" }); // another user's notes are never exposed
     expect((await app.inject({ method: "PATCH", url: `/recipes/${mine.id}`, headers: h, payload: { title: "hacked" } })).statusCode).toBe(404);
     expect((await app.inject({ method: "DELETE", url: `/recipes/${mine.id}`, headers: h })).statusCode).toBe(404);
     expect((await app.inject({ method: "POST", url: `/recipes/${mine.id}/photos`, ...multipartBody(await png(), token2) })).statusCode).toBe(404);
+    // "My recipes" (GET /recipes) still only lists the caller's own recipes, never another user's.
     expect((await app.inject({ url: "/recipes", headers: h })).json()).toHaveLength(0);
+  });
+  it("hides a private recipe entirely from another user", async () => {
+    const mine = (await app.inject({
+      method: "POST", url: "/recipes", headers: authz(token), payload: { ...recipeBody, visibility: "private" },
+    })).json();
+    expect(mine.visibility).toBe("private");
+    const h = authz(token2);
+    expect((await app.inject({ url: `/recipes/${mine.id}`, headers: h })).statusCode).toBe(404);
+    // The owner can still view and edit their own private recipe.
+    expect((await app.inject({ url: `/recipes/${mine.id}`, headers: authz(token) })).statusCode).toBe(200);
   });
   it("rejects unknown fields on update", async () => {
     const mine = (await app.inject({ method: "POST", url: "/recipes", headers: authz(token), payload: recipeBody })).json();

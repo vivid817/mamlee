@@ -7,6 +7,12 @@ vi.mock("../src/images.js", async (orig) => ({
   ...(await orig<typeof import("../src/images.js")>()),
   generateDishImage: (...args: unknown[]) => (genImage as any)(...args),
 }));
+// This file tests the manual "generate picture" endpoint in isolation, so recipes
+// created via mk() below must not also get an auto-generated picture on creation.
+vi.mock("../src/config.js", async (orig) => {
+  const actual = await orig<typeof import("../src/config.js")>();
+  return { ...actual, config: { ...actual.config, autoGeneratePictureLimit: 0 } };
+});
 
 import { buildApp } from "../src/app.js";
 import { buildDishPrompt } from "../src/images.js";

@@ -4,7 +4,7 @@ import { generateRecipeFromText } from "./ai.js";
 import { prisma } from "./db.js";
 import { mergeIngredients } from "./ingredients.js";
 import { photoUrl } from "./photos.js";
-import { createAiRecipe } from "./recipeStore.js";
+import { createAiRecipe, maybeAutoEstimateCalories, maybeAutoGeneratePicture } from "./recipeStore.js";
 import { ingredientSchema } from "./schemas.js";
 
 export const COURSES = ["starter", "main", "side", "dessert", "drink", "other"] as const;
@@ -168,6 +168,8 @@ export function registerPlanRoutes(
       await tx.planItem.create({ data: { planId: id, recipeId: r.id, course: body.course } });
       return r;
     });
+    await maybeAutoGeneratePicture(prisma, userId, recipe);
+    await maybeAutoEstimateCalories(prisma, userId, recipe);
     return reply.code(201).send({ plan: serialize((await loadPlan(id, userId))!), recipeId: recipe.id });
   });
 
