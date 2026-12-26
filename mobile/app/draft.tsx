@@ -33,6 +33,7 @@ export default function Draft() {
       submitLabel="Save to my recipe book"
       submitting={save.isPending}
       onSubmit={(content) => save.mutate({ ...content, photoIds: [photo.id], isAiGenerated: true })}
+      initialVisibility="public"
       header={
         <View className="mb-3">
           <Image source={{ uri: photoSrc(photo.url)! }} style={{ width: "100%", aspectRatio: 1.4, borderRadius: 12 }} contentFit="cover" />

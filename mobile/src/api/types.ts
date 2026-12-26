@@ -14,14 +14,40 @@ export type RecipeContent = {
 
 export type Photo = { id: string; url: string; source: "upload" | "url" | "ai" };
 
+export type Visibility = "public" | "private";
+
 export type Recipe = RecipeContent & {
   id: string;
   notes: string;
   favorite: boolean;
-  visibility: string;
+  visibility: Visibility;
   photos: Photo[];
   coverPhotoUrl: string | null;
   canRevert: boolean;
+  updatedAt: string;
+  // AI estimates, not lab measurements. Null until estimated.
+  caloriesTotal: number | null;
+  caloriesPerServing: number | null;
+  // False when viewing another user's public recipe: notes are hidden and edits are blocked.
+  isOwner: boolean;
+  // Present only when isOwner is false.
+  author?: { displayName: string };
+};
+
+/** A recipe as shown in the cross-user Home feed: no notes, no owner-only actions. */
+export type FeedRecipe = {
+  id: string;
+  title: string;
+  description: string;
+  cuisine: string;
+  servings: number;
+  timeMinutes: number | null;
+  tags: string[];
+  caloriesTotal: number | null;
+  caloriesPerServing: number | null;
+  photos: Photo[];
+  coverPhotoUrl: string | null;
+  author: { displayName: string };
   updatedAt: string;
 };
 

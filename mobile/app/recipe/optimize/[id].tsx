@@ -14,7 +14,7 @@ export default function Optimize() {
   const qc = useQueryClient();
   const { data: recipe } = useQuery({ queryKey: ["recipe", id], queryFn: () => api.getRecipe(id) });
 
-  const [goal, setGoal] = useState<OptimizeGoal>("healthier");
+  const [goal, setGoal] = useState<OptimizeGoal>("custom");
   const [servings, setServings] = useState("4");
   const [instructions, setInstructions] = useState("");
   const [result, setResult] = useState<OptimizeResult | null>(null);

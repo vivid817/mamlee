@@ -21,5 +21,8 @@ export default function EditRecipe() {
     onError: (e: Error) => Alert.alert("Could not save", e.message),
   });
   if (!data) return <ActivityIndicator className="mt-10" color={colors.primary} />;
-  return <RecipeForm initial={data} submitLabel="Save changes" submitting={save.isPending} onSubmit={(c) => save.mutate(c)} />;
+  return (
+    <RecipeForm initial={data} initialVisibility={data.visibility} submitLabel="Save changes"
+      submitting={save.isPending} onSubmit={(c) => save.mutate(c)} />
+  );
 }

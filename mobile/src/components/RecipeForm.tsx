@@ -1,18 +1,19 @@
 import React, { useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
-import type { RecipeContent } from "../api/types";
+import type { RecipeContent, Visibility } from "../api/types";
 import { parseTags } from "../lib/diff";
-import { Button, Field, Heading } from "./ui";
+import { Button, Chip, Field, Heading } from "./ui";
 
 type Props = {
   initial: RecipeContent;
+  initialVisibility?: Visibility;
   submitLabel: string;
   submitting?: boolean;
-  onSubmit: (r: RecipeContent) => void;
+  onSubmit: (r: RecipeContent & { visibility: Visibility }) => void;
   header?: React.ReactNode;
 };
 
-export function RecipeForm({ initial, submitLabel, submitting, onSubmit, header }: Props) {
+export function RecipeForm({ initial, initialVisibility = "public", submitLabel, submitting, onSubmit, header }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description);
   const [cuisine, setCuisine] = useState(initial.cuisine);
@@ -21,6 +22,7 @@ export function RecipeForm({ initial, submitLabel, submitting, onSubmit, header 
   const [tags, setTags] = useState(initial.tags.join(", "));
   const [ings, setIngs] = useState(initial.ingredients.map((i) => ({ ...i, unit: i.unit ?? "", note: i.note ?? "" })));
   const [steps, setSteps] = useState(initial.steps.map((s) => s.text));
+  const [visibility, setVisibility] = useState<Visibility>(initialVisibility);
 
   function submit() {
     const sv = Number.parseInt(servings, 10);
@@ -37,6 +39,7 @@ export function RecipeForm({ initial, submitLabel, submitting, onSubmit, header 
       servings: sv, timeMinutes: tm, tags: parseTags(tags),
       ingredients: cleanIngs.map((i) => ({ name: i.name.trim(), quantity: i.quantity.trim(), unit: i.unit.trim(), note: i.note.trim() })),
       steps: cleanSteps.map((text) => ({ text })),
+      visibility,
     });
   }
 
@@ -54,6 +57,15 @@ export function RecipeForm({ initial, submitLabel, submitting, onSubmit, header 
       </View>
       <Field label="Cuisine" value={cuisine} onChangeText={setCuisine} />
       <Field label="Tags (comma separated)" value={tags} onChangeText={setTags} autoCapitalize="none" />
+
+      <Text className="mb-1 mt-2 text-xs font-semibold text-muted">VISIBILITY</Text>
+      <View className="flex-row">
+        <Chip label="🌍 Public" selected={visibility === "public"} onPress={() => setVisibility("public")} />
+        <Chip label="🔒 Private" selected={visibility === "private"} onPress={() => setVisibility("private")} />
+      </View>
+      <Text className="mb-1 text-xs text-muted">
+        {visibility === "public" ? "Anyone can see this recipe on the Home feed." : "Only you can see this recipe."}
+      </Text>
 
       <Heading>Ingredients</Heading>
       <Text className="mb-2 text-xs text-muted">Quantities are estimates from the photo. Adjust them to taste.</Text>

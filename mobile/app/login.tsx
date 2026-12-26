@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Text, View } from "react-native";
+import { Alert, Image, KeyboardAvoidingView, Platform, Text, View } from "react-native";
 import { api } from "../src/api/client";
 import { useAuth } from "../src/auth/AuthContext";
 import { Button, Field } from "../src/components/ui";
@@ -31,8 +31,11 @@ export default function Login() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-center bg-bg p-6">
-      <Text className="mb-1 text-[30px] font-extrabold text-ink">iSear</Text>
-      <Text className="mb-6 text-muted">Snap a dish. Get the recipe.</Text>
+      <View className="mb-6 items-center">
+        <Image source={require("../assets/images/icon.png")} className="mb-2 h-20 w-20 rounded-2xl" />
+        <Text className="text-[30px] font-extrabold text-ink">iSear</Text>
+        <Text className="text-muted">Snap a dish. Get the recipe.</Text>
+      </View>
       {mode === "register" && <Field label="Display name" value={name} onChangeText={setName} />}
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === "login" ? "current-password" : "new-password"} />

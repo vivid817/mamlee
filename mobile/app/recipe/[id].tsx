@@ -39,6 +39,7 @@ export default function RecipeDetail() {
     onError,
   });
   const genPicture = useMutation({ mutationFn: () => api.generatePicture(id), onSuccess: update, onError });
+  const estCalories = useMutation({ mutationFn: () => api.estimateCalories(id), onSuccess: update, onError });
   const setCover = useMutation({ mutationFn: (pid: string) => api.setCover(id, pid), onSuccess: update, onError });
   const delPhoto = useMutation({ mutationFn: (pid: string) => api.deletePhoto(id, pid), onSuccess: (r) => { update(r); setSelected(null); }, onError });
   const del = useMutation({
@@ -65,13 +66,13 @@ export default function RecipeDetail() {
   return (
     <ScrollView contentContainerClassName="pb-12" keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{
-        title: "",
-        headerRight: () => (
+        title: recipe.title,
+        headerRight: recipe.isOwner ? () => (
           <Text accessibilityRole="button" accessibilityLabel={recipe.favorite ? "Remove from favorites" : "Add to favorites"}
             onPress={() => patch.mutate({ favorite: !recipe.favorite })} className="text-2xl text-primary">
             {recipe.favorite ? "♥" : "♡"}
           </Text>
-        ),
+        ) : undefined,
       }} />
 
       {current ? (
@@ -79,7 +80,7 @@ export default function RecipeDetail() {
           <Image source={{ uri: photoSrc(current.url)! }} style={{ width: "100%", aspectRatio: 1.2 }} contentFit="cover" />
           {current.source === "ai" && <AiBadge className="absolute bottom-3 left-3" />}
         </View>
-      ) : (
+      ) : recipe.isOwner ? (
         <View className="aspect-[1.6] w-full items-center justify-center bg-chip p-6">
           {genPicture.isPending ? (
             <>
@@ -94,9 +95,16 @@ export default function RecipeDetail() {
             </>
           )}
         </View>
+      ) : (
+        <View className="aspect-[1.6] w-full items-center justify-center bg-chip p-6">
+          <Text className="text-4xl">🍽️</Text>
+        </View>
       )}
 
       <View className="p-4">
+        {!recipe.isOwner && (
+          <Text className="mb-2.5 text-muted">by {recipe.author?.displayName ?? "another cook"}</Text>
+        )}
         {recipe.photos.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-2">
             {recipe.photos.map((p) => (
@@ -106,7 +114,7 @@ export default function RecipeDetail() {
             ))}
           </ScrollView>
         )}
-        {current && (
+        {recipe.isOwner && current && (
           <View className="mb-2 flex-row gap-2">
             {current.url !== recipe.coverPhotoUrl && <Chip label="Make cover" onPress={() => setCover.mutate(current.id)} />}
             <Chip label="Delete photo" onPress={() => confirm("Delete this photo?", "This cannot be undone.", () => delPhoto.mutate(current.id))} />
@@ -114,35 +122,62 @@ export default function RecipeDetail() {
             {current.source === "ai" && <Chip label="AI image" />}
           </View>
         )}
-        <View className="flex-row flex-wrap">
-          <Chip label="📷 Camera" onPress={async () => { const u = await takePhoto(); if (u) addPhoto.mutate(u); }} />
-          <Chip label="🖼️ Library" onPress={async () => { const u = await pickFromLibrary(); if (u) addPhoto.mutate(u); }} />
-          <Chip label="🔗 From web" selected={showUrl} onPress={() => setShowUrl((v) => !v)} />
-          {addPhoto.isPending && <ActivityIndicator color={colors.primary} />}
-        </View>
-        {showUrl && (
-          <View>
-            <Field placeholder="https://example.com/photo.jpg" value={photoUrl} onChangeText={setPhotoUrl} autoCapitalize="none" keyboardType="url" autoCorrect={false} />
-            <Button variant="secondary" title="Save image" loading={addUrl.isPending} onPress={() => photoUrl.trim() && addUrl.mutate(photoUrl.trim())} />
-          </View>
+        {recipe.isOwner && (
+          <>
+            <View className="flex-row flex-wrap">
+              <Chip label="📷 Camera" onPress={async () => { const u = await takePhoto(); if (u) addPhoto.mutate(u); }} />
+              <Chip label="🖼️ Library" onPress={async () => { const u = await pickFromLibrary(); if (u) addPhoto.mutate(u); }} />
+              <Chip label="🔗 From web" selected={showUrl} onPress={() => setShowUrl((v) => !v)} />
+              {addPhoto.isPending && <ActivityIndicator color={colors.primary} />}
+            </View>
+            {showUrl && (
+              <View>
+                <Field placeholder="https://example.com/photo.jpg" value={photoUrl} onChangeText={setPhotoUrl} autoCapitalize="none" keyboardType="url" autoCorrect={false} />
+                <Button variant="secondary" title="Save image" loading={addUrl.isPending} onPress={() => photoUrl.trim() && addUrl.mutate(photoUrl.trim())} />
+              </View>
+            )}
+          </>
         )}
 
         <Text className="mt-3.5 text-[26px] font-extrabold text-ink">{recipe.title}</Text>
         <Text className="mt-1 text-muted">
           {[recipe.cuisine, recipe.timeMinutes ? `${recipe.timeMinutes} min` : null, `${recipe.servings} servings`].filter(Boolean).join(" · ")}
         </Text>
+
+        {recipe.caloriesPerServing != null ? (
+          <View className="mt-2 flex-row items-center gap-2">
+            <Text className="text-muted">
+              🔥 ~{recipe.caloriesPerServing} kcal / serving · ~{recipe.caloriesTotal} kcal total
+            </Text>
+            {recipe.isOwner && (
+              <Chip label={estCalories.isPending ? "Updating…" : "Recalculate"} onPress={estCalories.isPending ? undefined : () => estCalories.mutate()} />
+            )}
+          </View>
+        ) : recipe.isOwner ? (
+          <View className="mt-2">
+            <Chip label={estCalories.isPending ? "Estimating…" : "🔥 Estimate calories"} onPress={estCalories.isPending ? undefined : () => estCalories.mutate()} />
+          </View>
+        ) : null}
+        {(recipe.caloriesPerServing != null || recipe.isOwner) && (
+          <Text className="mt-0.5 text-xs text-muted">Calorie estimates are AI-generated, not lab measurements.</Text>
+        )}
+
         {recipe.description ? <Text className="mt-2 leading-[21px] text-ink">{recipe.description}</Text> : null}
         {recipe.tags.length > 0 && (
           <View className="mt-2.5 flex-row flex-wrap">{recipe.tags.map((t) => <Chip key={t} label={`#${t}`} />)}</View>
         )}
 
-        <View className="mt-3.5 flex-row gap-2.5">
-          <View className="flex-1"><Button variant="secondary" title="Edit" onPress={() => router.push({ pathname: "/recipe/edit/[id]", params: { id } })} /></View>
-          <View className="flex-1"><Button title="✨ Optimize" onPress={() => router.push({ pathname: "/recipe/optimize/[id]", params: { id } })} /></View>
-        </View>
-        <View className="mt-2.5">
-          <Button variant="secondary" title="🗓️  Add to plan" onPress={() => router.push({ pathname: "/recipe/plans/[id]", params: { id } })} />
-        </View>
+        {recipe.isOwner && (
+          <>
+            <View className="mt-3.5 flex-row gap-2.5">
+              <View className="flex-1"><Button variant="secondary" title="Edit" onPress={() => router.push({ pathname: "/recipe/edit/[id]", params: { id } })} /></View>
+              <View className="flex-1"><Button title="✨ Optimize" onPress={() => router.push({ pathname: "/recipe/optimize/[id]", params: { id } })} /></View>
+            </View>
+            <View className="mt-2.5">
+              <Button variant="secondary" title="🗓️  Add to plan" onPress={() => router.push({ pathname: "/recipe/plans/[id]", params: { id } })} />
+            </View>
+          </>
+        )}
 
         <Heading>Ingredients</Heading>
         {recipe.ingredients.map((i, idx) => <Text key={idx} className="py-[3px] text-base text-ink">• {formatIngredient(i)}</Text>)}
@@ -155,18 +190,22 @@ export default function RecipeDetail() {
           </View>
         ))}
 
-        <Heading>My notes</Heading>
-        <Field placeholder="Tweaks, substitutions, what worked…" value={notes} onChangeText={setNotes} multiline />
-        {notesDirty && <Button title="Save notes" loading={patch.isPending} onPress={() => patch.mutate({ notes })} />}
+        {recipe.isOwner && (
+          <>
+            <Heading>My notes</Heading>
+            <Field placeholder="Tweaks, substitutions, what worked…" value={notes} onChangeText={setNotes} multiline />
+            {notesDirty && <Button title="Save notes" loading={patch.isPending} onPress={() => patch.mutate({ notes })} />}
 
-        <View className="h-6" />
-        {recipe.canRevert && (
-          <Button variant="secondary" title="Revert to original AI version" loading={revert.isPending}
-            onPress={() => confirm("Revert recipe?", "Your title, ingredients and steps go back to the original AI version. Notes and photos are kept.", () => revert.mutate(), "Revert")} />
+            <View className="h-6" />
+            {recipe.canRevert && (
+              <Button variant="secondary" title="Revert to original AI version" loading={revert.isPending}
+                onPress={() => confirm("Revert recipe?", "Your title, ingredients and steps go back to the original AI version. Notes and photos are kept.", () => revert.mutate(), "Revert")} />
+            )}
+            <View className="h-2.5" />
+            <Button variant="danger" title="Delete recipe" loading={del.isPending}
+              onPress={() => confirm("Delete this recipe?", "The recipe and its photos will be removed.", () => del.mutate())} />
+          </>
         )}
-        <View className="h-2.5" />
-        <Button variant="danger" title="Delete recipe" loading={del.isPending}
-          onPress={() => confirm("Delete this recipe?", "The recipe and its photos will be removed.", () => del.mutate())} />
       </View>
     </ScrollView>
   );

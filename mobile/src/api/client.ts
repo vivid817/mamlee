@@ -2,7 +2,8 @@ import { File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import type {
-  Course, GenerateResult, OptimizeGoal, OptimizeResult, Plan, PlanIngredient, Recipe, RecipeContent,
+  Course, FeedRecipe, GenerateResult, OptimizeGoal, OptimizeResult, Plan, PlanIngredient, Recipe, RecipeContent,
+  Visibility,
 } from "./types";
 
 // Set EXPO_PUBLIC_API_URL to your computer's LAN address when testing on a real phone,
@@ -104,9 +105,9 @@ export const api = {
     return request<Recipe[]>("GET", `/recipes${s ? `?${s}` : ""}`);
   },
   getRecipe: (id: string) => request<Recipe>("GET", `/recipes/${id}`),
-  createRecipe: (r: RecipeContent & { notes?: string; photoIds: string[]; isAiGenerated: boolean }) =>
+  createRecipe: (r: RecipeContent & { notes?: string; photoIds: string[]; isAiGenerated: boolean; visibility?: Visibility }) =>
     request<Recipe>("POST", "/recipes", r),
-  updateRecipe: (id: string, patch: Partial<RecipeContent> & { notes?: string; favorite?: boolean }) =>
+  updateRecipe: (id: string, patch: Partial<RecipeContent> & { notes?: string; favorite?: boolean; visibility?: Visibility }) =>
     request<Recipe>("PATCH", `/recipes/${id}`, patch),
   deleteRecipe: (id: string) => request<void>("DELETE", `/recipes/${id}`),
   revertRecipe: (id: string) => request<Recipe>("POST", `/recipes/${id}/revert`),
@@ -119,6 +120,7 @@ export const api = {
     request<Recipe>("POST", `/recipes/${id}/photos/generate`, undefined, undefined, IMAGE_TIMEOUT_MS),
   setCover: (id: string, photoId: string) => request<Recipe>("PUT", `/recipes/${id}/cover`, { photoId }),
   deletePhoto: (id: string, photoId: string) => request<Recipe>("DELETE", `/recipes/${id}/photos/${photoId}`),
+  estimateCalories: (id: string) => request<Recipe>("POST", `/recipes/${id}/calories`, undefined, undefined, AI_TIMEOUT_MS),
 
   listPlans: () => request<Plan[]>("GET", "/plans"),
   getPlan: (id: string) => request<Plan>("GET", `/plans/${id}`),
@@ -137,4 +139,6 @@ export const api = {
   generateForPlan: (planId: string, p: { title: string; description?: string; course: Course }) =>
     request<{ plan: Plan; recipeId: string }>("POST", `/plans/${planId}/items/generate`, p, undefined, AI_TIMEOUT_MS),
   plansForRecipe: (recipeId: string) => request<{ planId: string; id: string }[]>("GET", `/recipes/${recipeId}/plans`),
+
+  getFeed: () => request<FeedRecipe[]>("GET", "/feed"),
 };

@@ -18,7 +18,7 @@ function Routes() {
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "iSear" }} />
         <Stack.Screen name="draft" options={{ title: "New recipe", presentation: "modal" }} />
         <Stack.Screen name="recipe/[id]" options={{ title: "" }} />
         <Stack.Screen name="recipe/edit/[id]" options={{ title: "Edit recipe" }} />
