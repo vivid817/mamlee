@@ -10,17 +10,24 @@ async function ensure(granted: boolean, what: string) {
   return false;
 }
 
+// iOS photo library assets are often HEIC. The backend's image decoder can't read HEIC
+// (sharp/libvips on the server isn't built with HEVC support), so ask the picker for the
+// most compatible representation, which iOS exports as JPEG instead of passing HEIC through.
+const compatibleFormat = {
+  preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+} as const;
+
 /** Returns a local image URI, or null if cancelled or permission was denied. */
 export async function pickFromLibrary(): Promise<string | null> {
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!(await ensure(perm.granted, "Photo library"))) return null;
-  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, ...compatibleFormat });
   return res.canceled ? null : res.assets[0].uri;
 }
 
 export async function takePhoto(): Promise<string | null> {
   const perm = await ImagePicker.requestCameraPermissionsAsync();
   if (!(await ensure(perm.granted, "Camera"))) return null;
-  const res = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 });
+  const res = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8, ...compatibleFormat });
   return res.canceled ? null : res.assets[0].uri;
 }

@@ -5,6 +5,12 @@ import { deleteObject, objectUrl, saveObject } from "./storage.js";
 
 export class ImageError extends Error {}
 
+// HEIC/HEIF signature: ftyp box with one of these major brands (heic, heix, hevc, hevx, mif1...).
+const HEIC_BRANDS = ["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"];
+function looksLikeHeic(buf: Buffer): boolean {
+  return buf.length > 12 && buf.toString("ascii", 4, 8) === "ftyp" && HEIC_BRANDS.includes(buf.toString("ascii", 8, 12));
+}
+
 /** Decode, auto-rotate, strip metadata, cap size, and re-encode as JPEG. Rejects non-images. */
 export async function normalizeImage(input: Buffer): Promise<Buffer> {
   try {
@@ -14,6 +20,9 @@ export async function normalizeImage(input: Buffer): Promise<Buffer> {
       .jpeg({ quality: 82 })
       .toBuffer();
   } catch {
+    if (looksLikeHeic(input)) {
+      throw new ImageError("This HEIC photo format isn't supported. Please pick a JPEG or PNG, or retake the photo.");
+    }
     throw new ImageError("File is not a valid image");
   }
 }

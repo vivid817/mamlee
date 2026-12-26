@@ -112,6 +112,16 @@ describe("generate -> save -> edit -> optimize -> revert", () => {
     const res = await app.inject({ method: "POST", url: "/recipes/generate", ...multipartBody(Buffer.from("not an image"), token, "a.txt", "text/plain") });
     expect(res.statusCode).toBe(400);
   });
+
+  it("gives a clear message for HEIC uploads (unsupported by the image decoder)", async () => {
+    const heic = Buffer.alloc(32);
+    heic.writeUInt32BE(20, 0);
+    heic.write("ftyp", 4, "ascii");
+    heic.write("heic", 8, "ascii");
+    const res = await app.inject({ method: "POST", url: "/recipes/generate", ...multipartBody(heic, token, "photo.heic", "image/heic") });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatch(/HEIC/);
+  });
 });
 
 describe("ownership", () => {

@@ -12,7 +12,8 @@
       "bundleIdentifier": "com.mamlee.isear",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "buildNumber": "2"
     },
     "android": {
       "package": "com.mamlee.isear",
