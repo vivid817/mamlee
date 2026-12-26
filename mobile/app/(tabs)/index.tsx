@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import React, { useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from "react-native";
+import { useNavigation } from "expo-router";
+import React, { useLayoutEffect, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { api } from "../../src/api/client";
 import type { FeedScope } from "../../src/api/types";
 import { FeedCard } from "../../src/components/FeedCard";
-import { Button, Chip } from "../../src/components/ui";
+import { Button, cx } from "../../src/components/ui";
 import { colors } from "../../src/theme";
 
 const SECTIONS = [
@@ -14,18 +15,39 @@ const SECTIONS = [
 ] as const;
 type Section = (typeof SECTIONS)[number]["key"];
 
+// Compact pill sized to fit all three inside the native header bar, unlike the
+// larger Chip used for filters elsewhere in the app.
+function HeaderTab({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}
+      className={cx("mx-0.5 rounded-full px-2.5 py-1", selected ? "bg-primary" : "bg-chip")}>
+      <Text className={cx("text-[13px] font-semibold", selected ? "text-primary-ink" : "text-ink")}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export default function Home() {
   // Explore (all public recipes) stays the default landing view, since a brand-new
   // user following nobody yet would otherwise land on an empty Following tab.
   const [section, setSection] = useState<Section>("explore");
+  const navigation = useNavigation();
+
+  // Replace the native header title with the three section buttons themselves,
+  // so there's no separate "Home" label plus a second row of buttons below it.
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerTitle: () => (
+        <View className="flex-row">
+          {SECTIONS.map((s) => (
+            <HeaderTab key={s.key} label={s.label} selected={section === s.key} onPress={() => setSection(s.key)} />
+          ))}
+        </View>
+      ),
+    });
+  }, [navigation, section]);
 
   return (
     <View className="flex-1">
-      <View className="flex-row px-3.5 pt-2.5">
-        {SECTIONS.map((s) => (
-          <Chip key={s.key} label={s.label} selected={section === s.key} onPress={() => setSection(s.key)} />
-        ))}
-      </View>
       {section === "nearby" ? <Nearby /> : <Feed scope={section} />}
     </View>
   );
