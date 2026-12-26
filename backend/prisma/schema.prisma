@@ -22,6 +22,21 @@ model User {
   recipes      Recipe[]
   photos       Photo[]
   plans        Plan[]
+  following    Follow[] @relation("Follower")
+  followers    Follow[] @relation("Followee")
+}
+
+// A follows B. Powers the "Following" Home tab (B's public recipes shown to A)
+// and follower/following counts on profiles.
+model Follow {
+  followerId String
+  follower   User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followeeId String
+  followee   User     @relation("Followee", fields: [followeeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([followerId, followeeId])
+  @@index([followeeId])
 }
 
 model Recipe {

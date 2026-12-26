@@ -2,8 +2,8 @@ import { File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import type {
-  Course, FeedRecipe, GenerateResult, OptimizeGoal, OptimizeResult, Plan, PlanIngredient, Recipe, RecipeContent,
-  Visibility,
+  Course, FeedRecipe, FeedScope, GenerateResult, OptimizeGoal, OptimizeResult, Plan, PlanIngredient, Recipe,
+  RecipeContent, UserProfile, Visibility,
 } from "./types";
 
 // Set EXPO_PUBLIC_API_URL to your computer's LAN address when testing on a real phone,
@@ -140,5 +140,9 @@ export const api = {
     request<{ plan: Plan; recipeId: string }>("POST", `/plans/${planId}/items/generate`, p, undefined, AI_TIMEOUT_MS),
   plansForRecipe: (recipeId: string) => request<{ planId: string; id: string }[]>("GET", `/recipes/${recipeId}/plans`),
 
-  getFeed: () => request<FeedRecipe[]>("GET", "/feed"),
+  getFeed: (scope: FeedScope = "explore") => request<FeedRecipe[]>("GET", `/feed?scope=${scope}`),
+
+  getUserProfile: (id: string) => request<UserProfile>("GET", `/users/${id}`),
+  followUser: (id: string) => request<void>("POST", `/users/${id}/follow`),
+  unfollowUser: (id: string) => request<void>("DELETE", `/users/${id}/follow`),
 };

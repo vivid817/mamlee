@@ -65,7 +65,7 @@ function serialize(r: NonNullable<RecipeWithPhotos> & { user?: { displayName: st
     canRevert: isOwner && originalData != null,
     isOwner,
     // Only present (and only needed) when viewing someone else's public recipe.
-    author: isOwner ? undefined : (user ? { displayName: user.displayName } : undefined),
+    author: isOwner ? undefined : (user ? { id: r.userId, displayName: user.displayName } : undefined),
   };
 }
 
@@ -84,7 +84,7 @@ function serializeFeedItem(r: FeedRecipe) {
     servings: r.servings, timeMinutes: r.timeMinutes, tags: r.tags,
     caloriesTotal: r.caloriesTotal, caloriesPerServing: r.caloriesPerServing,
     photos, coverPhotoUrl: cover?.url ?? null,
-    author: { displayName: r.user.displayName },
+    author: { id: r.userId, displayName: r.user.displayName },
     updatedAt: r.updatedAt,
   };
 }
@@ -263,10 +263,17 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       .map((r) => serialize(r));
   });
 
-  // ---------- home feed (public recipes from all users) ----------
-  app.get("/feed", { preHandler: auth }, async () => {
+  // ---------- home feed (public recipes from all users, or just followed users) ----------
+  app.get("/feed", { preHandler: auth }, async (req) => {
+    const { scope } = z.object({ scope: z.enum(["explore", "following"]).default("explore") }).parse(req.query);
+    const where =
+      scope === "following"
+        ? { visibility: "public", userId: { in: (await prisma.follow.findMany({
+            where: { followerId: uid(req) }, select: { followeeId: true },
+          })).map((f) => f.followeeId) } }
+        : { visibility: "public" as const };
     const rows = await prisma.recipe.findMany({
-      where: { visibility: "public" },
+      where,
       include: { photos: { orderBy: { createdAt: "asc" } }, user: { select: { displayName: true } } },
       // Placeholder ranking: most recently updated first. A real ranking
       // algorithm can replace this ordering (and this query) later.
@@ -274,6 +281,51 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
       take: 100,
     });
     return rows.map(serializeFeedItem);
+  });
+
+  // ---------- user profiles & follows ----------
+  app.get("/users/:id", { preHandler: auth }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    const viewerId = uid(req);
+    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, displayName: true } });
+    if (!user) return reply.code(404).send({ error: "User not found" });
+    const [followerCount, followingCount, isFollowing, recipes] = await Promise.all([
+      prisma.follow.count({ where: { followeeId: id } }),
+      prisma.follow.count({ where: { followerId: id } }),
+      id === viewerId ? false : prisma.follow.findUnique({ where: { followerId_followeeId: { followerId: viewerId, followeeId: id } } }).then(Boolean),
+      prisma.recipe.findMany({
+        where: { userId: id, visibility: "public" },
+        include: { photos: { orderBy: { createdAt: "asc" } }, user: { select: { displayName: true } } },
+        orderBy: { updatedAt: "desc" },
+        take: 100,
+      }),
+    ]);
+    return {
+      id: user.id, displayName: user.displayName,
+      followerCount, followingCount, isFollowing, isSelf: id === viewerId,
+      recipes: recipes.map(serializeFeedItem),
+    };
+  });
+
+  app.post("/users/:id/follow", { preHandler: auth }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    const followerId = uid(req);
+    if (id === followerId) return reply.code(400).send({ error: "You can't follow yourself" });
+    if (!(await prisma.user.findUnique({ where: { id }, select: { id: true } }))) {
+      return reply.code(404).send({ error: "User not found" });
+    }
+    await prisma.follow.upsert({
+      where: { followerId_followeeId: { followerId, followeeId: id } },
+      create: { followerId, followeeId: id },
+      update: {},
+    });
+    return reply.code(204).send();
+  });
+
+  app.delete("/users/:id/follow", { preHandler: auth }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    await prisma.follow.deleteMany({ where: { followerId: uid(req), followeeId: id } });
+    return reply.code(204).send();
   });
 
   app.get("/recipes/:id", { preHandler: auth }, async (req, reply) => {

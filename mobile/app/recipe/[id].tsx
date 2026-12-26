@@ -102,8 +102,11 @@ export default function RecipeDetail() {
       )}
 
       <View className="p-4">
-        {!recipe.isOwner && (
-          <Text className="mb-2.5 text-muted">by {recipe.author?.displayName ?? "another cook"}</Text>
+        {!recipe.isOwner && recipe.author && (
+          <Text accessibilityRole="link" className="mb-2.5 text-muted underline"
+            onPress={() => router.push({ pathname: "/user/[id]", params: { id: recipe.author!.id } })}>
+            by {recipe.author.displayName}
+          </Text>
         )}
         {recipe.photos.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-2">

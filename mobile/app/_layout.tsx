@@ -37,6 +37,7 @@ function Routes() {
         <Stack.Screen name="plan/add/[id]" options={{ title: "Add recipes" }} />
         <Stack.Screen name="plan/ingredients/[id]" options={{ title: "Ingredients" }} />
         <Stack.Screen name="plan/shopping/[id]" options={{ title: "Shopping list" }} />
+        <Stack.Screen name="user/[id]" options={{ title: "" }} />
       </Stack.Protected>
     </Stack>
   );

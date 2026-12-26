@@ -31,7 +31,7 @@ export type Recipe = RecipeContent & {
   // False when viewing another user's public recipe: notes are hidden and edits are blocked.
   isOwner: boolean;
   // Present only when isOwner is false.
-  author?: { displayName: string };
+  author?: { id: string; displayName: string };
 };
 
 /** A recipe as shown in the cross-user Home feed: no notes, no owner-only actions. */
@@ -47,8 +47,21 @@ export type FeedRecipe = {
   caloriesPerServing: number | null;
   photos: Photo[];
   coverPhotoUrl: string | null;
-  author: { displayName: string };
+  author: { id: string; displayName: string };
   updatedAt: string;
+};
+
+export type FeedScope = "explore" | "following";
+
+/** A minimal public profile: another user's display name, counts, and public recipes. */
+export type UserProfile = {
+  id: string;
+  displayName: string;
+  followerCount: number;
+  followingCount: number;
+  isFollowing: boolean;
+  isSelf: boolean;
+  recipes: FeedRecipe[];
 };
 
 export type Draft = RecipeContent & { confidence: number; caveats: string[] };

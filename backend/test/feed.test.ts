@@ -29,7 +29,7 @@ describe("GET /feed", () => {
     expect(titles).toContain("Bob's stew");
 
     const bobItem = feed.find((r: any) => r.id === r2.id);
-    expect(bobItem.author).toEqual({ displayName: "Bob" });
+    expect(bobItem.author).toMatchObject({ displayName: "Bob" });
     void r1;
   });
 
@@ -50,7 +50,7 @@ describe("GET /feed", () => {
     const item = feed.find((f: any) => f.id === r.id);
     expect(item).toBeDefined();
     expect(item.notes).toBeUndefined();
-    expect(item.author).toEqual({ displayName: "Dave" });
+    expect(item.author).toMatchObject({ displayName: "Dave" });
     expect(JSON.stringify(item)).not.toContain("feed-dave@example.com");
   });
 
