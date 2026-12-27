@@ -43,7 +43,8 @@
           "imageWidth": 220,
           "backgroundColor": "#faf7f2"
         }
-      ]
+      ],
+      "expo-iap"
     ],
     "extra": {
       "router": {

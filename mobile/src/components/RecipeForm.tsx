@@ -1,19 +1,22 @@
 import React, { useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
-import type { RecipeContent, Visibility } from "../api/types";
+import { PRICE_TIERS, type PriceTier, type RecipeContent, type Visibility } from "../api/types";
 import { parseTags } from "../lib/diff";
 import { Button, Chip, Field, Heading } from "./ui";
 
 type Props = {
   initial: RecipeContent;
   initialVisibility?: Visibility;
+  initialPriceTier?: PriceTier;
   submitLabel: string;
   submitting?: boolean;
-  onSubmit: (r: RecipeContent & { visibility: Visibility }) => void;
+  onSubmit: (r: RecipeContent & { visibility: Visibility; priceTier: PriceTier }) => void;
   header?: React.ReactNode;
 };
 
-export function RecipeForm({ initial, initialVisibility = "public", submitLabel, submitting, onSubmit, header }: Props) {
+export function RecipeForm({
+  initial, initialVisibility = "public", initialPriceTier = "free", submitLabel, submitting, onSubmit, header,
+}: Props) {
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description);
   const [cuisine, setCuisine] = useState(initial.cuisine);
@@ -23,6 +26,7 @@ export function RecipeForm({ initial, initialVisibility = "public", submitLabel,
   const [ings, setIngs] = useState(initial.ingredients.map((i) => ({ ...i, unit: i.unit ?? "", note: i.note ?? "" })));
   const [steps, setSteps] = useState(initial.steps.map((s) => s.text));
   const [visibility, setVisibility] = useState<Visibility>(initialVisibility);
+  const [priceTier, setPriceTier] = useState<PriceTier>(initialPriceTier);
 
   function submit() {
     const sv = Number.parseInt(servings, 10);
@@ -39,7 +43,7 @@ export function RecipeForm({ initial, initialVisibility = "public", submitLabel,
       servings: sv, timeMinutes: tm, tags: parseTags(tags),
       ingredients: cleanIngs.map((i) => ({ name: i.name.trim(), quantity: i.quantity.trim(), unit: i.unit.trim(), note: i.note.trim() })),
       steps: cleanSteps.map((text) => ({ text })),
-      visibility,
+      visibility, priceTier,
     });
   }
 
@@ -61,11 +65,28 @@ export function RecipeForm({ initial, initialVisibility = "public", submitLabel,
       <Text className="mb-1 mt-2 text-xs font-semibold text-muted">VISIBILITY</Text>
       <View className="flex-row">
         <Chip label="🌍 Public" selected={visibility === "public"} onPress={() => setVisibility("public")} />
-        <Chip label="🔒 Private" selected={visibility === "private"} onPress={() => setVisibility("private")} />
+        <Chip label="🔒 Private" selected={visibility === "private"}
+          onPress={() => { setVisibility("private"); setPriceTier("free"); }} />
       </View>
       <Text className="mb-1 text-xs text-muted">
         {visibility === "public" ? "Anyone can see this recipe on the Home feed." : "Only you can see this recipe."}
       </Text>
+
+      {visibility === "public" && (
+        <>
+          <Text className="mb-1 mt-2 text-xs font-semibold text-muted">PRICE</Text>
+          <View className="flex-row flex-wrap">
+            {PRICE_TIERS.map((t) => (
+              <Chip key={t.key} label={t.label} selected={priceTier === t.key} onPress={() => setPriceTier(t.key)} />
+            ))}
+          </View>
+          <Text className="mb-1 text-xs text-muted">
+            {priceTier === "free"
+              ? "Anyone can see the full ingredients and steps for free."
+              : "Only you and buyers can see the ingredients and steps. You keep 80% of each sale."}
+          </Text>
+        </>
+      )}
 
       <Heading>Ingredients</Heading>
       <Text className="mb-2 text-xs text-muted">Quantities are estimates from the photo. Adjust them to taste.</Text>

@@ -22,7 +22,7 @@ export default function EditRecipe() {
   });
   if (!data) return <ActivityIndicator className="mt-10" color={colors.primary} />;
   return (
-    <RecipeForm initial={data} initialVisibility={data.visibility} submitLabel="Save changes"
+    <RecipeForm initial={data} initialVisibility={data.visibility} initialPriceTier={data.priceTier} submitLabel="Save changes"
       submitting={save.isPending} onSubmit={(c) => save.mutate(c)} />
   );
 }

@@ -19,9 +19,10 @@ import { storageUsesS3 } from "./storage.js";
 import { generateDishImage } from "./images.js";
 import { fetchImage, FetchError } from "./safeFetch.js";
 import {
-  createRecipeSchema, credentialsSchema, optimizeRequestSchema, recipeContentSchema,
-  recipeUpdateSchema, registerSchema, type RecipeContent,
+  createRecipeSchema, credentialsSchema, optimizeRequestSchema, PLATFORM_FEE_FRACTION, PRICE_TIERS,
+  priceTierSchema, recipeContentSchema, recipeUpdateSchema, registerSchema, type PriceTier, type RecipeContent,
 } from "./schemas.js";
+import { IapVerificationError, verifyAppleTransaction } from "./iap.js";
 
 declare module "@fastify/jwt" {
   interface FastifyJWT {
@@ -51,15 +52,39 @@ async function loadViewableRecipe(id: string, userId: string) {
   });
 }
 
-function serialize(r: NonNullable<RecipeWithPhotos> & { user?: { displayName: string } }, viewerId?: string) {
+async function hasPurchased(recipeId: string, buyerId: string): Promise<boolean> {
+  return (await prisma.purchase.findUnique({ where: { buyerId_recipeId: { buyerId, recipeId } } })) != null;
+}
+
+function priceInfo(priceTier: string) {
+  const tier = (priceTier in PRICE_TIERS ? priceTier : "free") as PriceTier;
+  return { priceTier: tier, priceCents: PRICE_TIERS[tier].cents };
+}
+
+/**
+ * Serializes a recipe for its viewer. `unlocked` controls whether the full ingredients
+ * and steps are included: always true for the owner and for free recipes, otherwise
+ * only once a Purchase record exists for this viewer. Locked paid recipes still show
+ * everything else (title, photo, description, price) so buyers can decide before paying.
+ */
+function serialize(
+  r: NonNullable<RecipeWithPhotos> & { user?: { displayName: string } },
+  viewerId?: string,
+  unlocked = true,
+) {
   const isOwner = viewerId === undefined || viewerId === r.userId;
   const photos = (isOwner ? r.photos : r.photos.filter((p) => p.source !== "url"))
     .map((p) => ({ id: p.id, url: photoUrl(p.filename), source: p.source }));
   const cover = photos.find((p) => p.id === r.coverPhotoId) ?? photos[0] ?? null;
-  const { originalData, notes, user, ...rest } = r;
+  const { originalData, notes, user, ingredients, steps, ...rest } = r;
+  const canSeeFull = isOwner || unlocked;
   return {
     ...rest,
+    ...priceInfo(r.priceTier),
     notes: isOwner ? notes : "",
+    ingredients: canSeeFull ? ingredients : [],
+    steps: canSeeFull ? steps : [],
+    locked: !canSeeFull,
     photos,
     coverPhotoUrl: cover?.url ?? null,
     canRevert: isOwner && originalData != null,
@@ -73,8 +98,9 @@ type FeedRecipe = NonNullable<RecipeWithPhotos> & { user: { displayName: string 
 
 /**
  * Serializes a public recipe for the cross-user Home feed. Unlike serialize(), this
- * never exposes the owner's private notes, email, or "url"-sourced photos (saved from
- * the web, schema-documented as private-only even when the recipe itself is public).
+ * never exposes the owner's private notes, email, "url"-sourced photos (saved from
+ * the web, schema-documented as private-only even when the recipe itself is public),
+ * or the ingredients/steps of a paid recipe the viewer hasn't bought.
  */
 function serializeFeedItem(r: FeedRecipe) {
   const photos = r.photos.filter((p) => p.source !== "url").map((p) => ({ id: p.id, url: photoUrl(p.filename), source: p.source }));
@@ -83,6 +109,7 @@ function serializeFeedItem(r: FeedRecipe) {
     id: r.id, title: r.title, description: r.description, cuisine: r.cuisine,
     servings: r.servings, timeMinutes: r.timeMinutes, tags: r.tags,
     caloriesTotal: r.caloriesTotal, caloriesPerServing: r.caloriesPerServing,
+    ...priceInfo(r.priceTier),
     photos, coverPhotoUrl: cover?.url ?? null,
     author: { id: r.userId, displayName: r.user.displayName },
     updatedAt: r.updatedAt,
@@ -208,7 +235,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
 
   // ---------- recipe book ----------
   app.post("/recipes", { preHandler: auth }, async (req, reply) => {
-    const { photoIds, isAiGenerated, notes, visibility, ...content } = createRecipeSchema.parse(req.body);
+    const { photoIds, isAiGenerated, notes, visibility, priceTier, ...content } = createRecipeSchema.parse(req.body);
     const userId = uid(req);
     const photos = photoIds.length
       ? await prisma.photo.findMany({ where: { id: { in: photoIds }, userId, recipeId: null } })
@@ -219,7 +246,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     const recipe = await prisma.$transaction(async (tx) => {
       const created = await tx.recipe.create({
         data: {
-          userId, notes, visibility,
+          userId, notes, visibility, priceTier,
           title: content.title, description: content.description, cuisine: content.cuisine,
           servings: content.servings, timeMinutes: content.timeMinutes,
           ingredients: content.ingredients, steps: content.steps, tags: content.tags,
@@ -332,13 +359,96 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     const { id } = idParams.parse(req.params);
     const userId = uid(req);
     const r = await loadViewableRecipe(id, userId);
-    return r ? serialize(r, userId) : reply.code(404).send({ error: "Recipe not found" });
+    if (!r) return reply.code(404).send({ error: "Recipe not found" });
+    const unlocked = r.userId === userId || r.priceTier === "free" || (await hasPurchased(id, userId));
+    return serialize(r, userId, unlocked);
+  });
+
+  // ---------- paid recipes ----------
+  // Step 1: get a one-time token to bind the StoreKit purchase to this (buyer, recipe).
+  app.post("/recipes/:id/purchase-intent", { preHandler: auth }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    const buyerId = uid(req);
+    const r = await loadViewableRecipe(id, buyerId);
+    if (!r) return reply.code(404).send({ error: "Recipe not found" });
+    if (r.userId === buyerId) return reply.code(400).send({ error: "You can't buy your own recipe" });
+    if (r.priceTier === "free") return reply.code(400).send({ error: "This recipe isn't for sale" });
+    if (await hasPurchased(id, buyerId)) return reply.code(409).send({ error: "You already own this recipe" });
+    const intent = await prisma.purchaseIntent.create({
+      data: { buyerId, recipeId: id, priceTier: r.priceTier },
+    });
+    const tier = priceTierSchema.parse(r.priceTier);
+    return reply.code(201).send({
+      intentId: intent.id, appleProductId: PRICE_TIERS[tier].appleProductId, priceCents: PRICE_TIERS[tier].cents,
+    });
+  });
+
+  // Step 2: after StoreKit completes the purchase, verify Apple's signed transaction
+  // and record the sale. Idempotent: replaying the same transaction is a no-op.
+  app.post("/recipes/:id/purchase", { preHandler: auth, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const { id } = idParams.parse(req.params);
+    const buyerId = uid(req);
+    const { intentId, signedTransactionInfo } = z.object({
+      intentId: z.string().min(1), signedTransactionInfo: z.string().min(1),
+    }).parse(req.body);
+
+    const r = await loadViewableRecipe(id, buyerId);
+    if (!r) return reply.code(404).send({ error: "Recipe not found" });
+
+    const intent = await prisma.purchaseIntent.findUnique({ where: { id: intentId } });
+    if (!intent || intent.buyerId !== buyerId || intent.recipeId !== id || intent.consumed) {
+      return reply.code(400).send({ error: "This purchase session is invalid or already used" });
+    }
+
+    let tx;
+    try {
+      tx = await verifyAppleTransaction(signedTransactionInfo);
+    } catch (e) {
+      if (e instanceof IapVerificationError) return reply.code(402).send({ error: e.message });
+      throw e;
+    }
+    if (tx.revoked) return reply.code(402).send({ error: "This purchase was refunded or revoked" });
+    if (tx.appAccountToken !== intentId) {
+      return reply.code(402).send({ error: "The purchase does not match this recipe" });
+    }
+    const expectedProductId = PRICE_TIERS[priceTierSchema.parse(intent.priceTier)].appleProductId;
+    if (tx.productId !== expectedProductId) {
+      return reply.code(402).send({ error: "The purchase does not match this recipe's price" });
+    }
+
+    const platformFeeCents = Math.round(tx.priceCents * PLATFORM_FEE_FRACTION);
+    try {
+      await prisma.$transaction(async (dbtx) => {
+        await dbtx.purchaseIntent.update({ where: { id: intentId }, data: { consumed: true } });
+        await dbtx.purchase.create({
+          data: {
+            buyerId, sellerId: r.userId, recipeId: id,
+            priceTier: intent.priceTier, priceCents: tx.priceCents,
+            platformFeeCents, sellerOwedCents: tx.priceCents - platformFeeCents,
+            appleTransactionId: tx.originalTransactionId,
+          },
+        });
+      });
+    } catch (e: any) {
+      // Unique constraint hit: either this exact Apple transaction, or this
+      // (buyer, recipe) pair, was already recorded. Treat as success (idempotent).
+      if (e?.code !== "P2002") throw e;
+    }
+
+    const updated = await loadViewableRecipe(id, buyerId);
+    return reply.code(201).send(serialize(updated!, buyerId, true));
   });
 
   app.patch("/recipes/:id", { preHandler: auth }, async (req, reply) => {
     const { id } = idParams.parse(req.params);
     const body = recipeUpdateSchema.parse(req.body);
-    if (!(await loadRecipe(id, uid(req)))) return reply.code(404).send({ error: "Recipe not found" });
+    const existing = await loadRecipe(id, uid(req));
+    if (!existing) return reply.code(404).send({ error: "Recipe not found" });
+    if (body.priceTier !== undefined && body.priceTier !== existing.priceTier) {
+      if (await prisma.purchase.count({ where: { recipeId: id } })) {
+        return reply.code(409).send({ error: "This recipe's price can't be changed after it has been purchased" });
+      }
+    }
     await prisma.recipe.update({ where: { id }, data: body });
     return serialize((await loadRecipe(id, uid(req)))!);
   });
@@ -462,6 +572,20 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     if (r.coverPhotoId === photoId) await prisma.recipe.update({ where: { id }, data: { coverPhotoId: null } });
     await deletePhotoFile(photo.filename);
     return serialize((await loadRecipe(id, uid(req)))!);
+  });
+
+  // Recipes the user has purchased (the "Paid" tab).
+  app.get("/purchases", { preHandler: auth }, async (req) => {
+    const purchases = await prisma.purchase.findMany({
+      where: { buyerId: uid(req) },
+      orderBy: { createdAt: "desc" },
+      include: {
+        recipe: { include: { photos: { orderBy: { createdAt: "asc" } }, user: { select: { displayName: true } } } },
+      },
+    });
+    return purchases
+      .filter((p) => p.recipe != null)
+      .map((p) => ({ ...serializeFeedItem(p.recipe as FeedRecipe), purchasedAt: p.createdAt }));
   });
 
   registerPlanRoutes(app, auth);

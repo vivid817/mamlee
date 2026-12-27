@@ -28,6 +28,11 @@ export const config = {
   // Public base URL that serves objects from the bucket (R2 public bucket URL,
   // or a CDN domain in front of it). Required when s3Bucket is set.
   s3PublicUrl: process.env.S3_PUBLIC_URL ?? "",
+  // iOS bundle id, used to verify Apple In-App Purchase transactions belong to this app.
+  iosBundleId: process.env.IOS_BUNDLE_ID ?? "com.mamlee.isear",
+  // "Sandbox" while testing with TestFlight/sandbox testers, "Production" once live.
+  // Purchases made in the other environment are rejected.
+  appleIapEnvironment: process.env.APPLE_IAP_ENVIRONMENT ?? "Sandbox",
 };
 
 if (!config.jwtSecret || config.jwtSecret.length < 16) {

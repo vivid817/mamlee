@@ -4,11 +4,12 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { api, photoSrc } from "../../src/api/client";
-import type { Recipe } from "../../src/api/types";
+import { PRICE_TIERS, type Recipe } from "../../src/api/types";
 import { pickFromLibrary, takePhoto } from "../../src/components/pickImage";
 import { AiBadge } from "../../src/components/AiBadge";
 import { Button, Chip, Field, Heading } from "../../src/components/ui";
 import { formatIngredient } from "../../src/lib/diff";
+import { usePurchaseRecipe } from "../../src/lib/purchase";
 import { colors } from "../../src/theme";
 
 export default function RecipeDetail() {
@@ -53,6 +54,17 @@ export default function RecipeDetail() {
       router.back();
     },
     onError,
+  });
+
+  const { purchase } = usePurchaseRecipe();
+  const buy = useMutation({
+    mutationFn: () => purchase(id),
+    onSuccess: (r) => {
+      update(r);
+      void qc.invalidateQueries({ queryKey: ["purchases"] });
+      Alert.alert("Purchased!", "This recipe is now unlocked.");
+    },
+    onError: (e: Error) => Alert.alert("Could not complete purchase", e.message),
   });
 
   if (query.isLoading) return <ActivityIndicator className="mt-10" color={colors.primary} />;
@@ -147,6 +159,28 @@ export default function RecipeDetail() {
           {[recipe.cuisine, recipe.timeMinutes ? `${recipe.timeMinutes} min` : null, `${recipe.servings} servings`].filter(Boolean).join(" · ")}
         </Text>
 
+        {recipe.priceTier !== "free" && (
+          <View className="mt-2.5 rounded-[10px] border border-line bg-chip p-3">
+            {recipe.locked ? (
+              <>
+                <Text className="font-semibold text-ink">
+                  💰 This recipe costs {PRICE_TIERS.find((t) => t.key === recipe.priceTier)?.label}
+                </Text>
+                <Text className="mt-1 text-xs text-muted">Buy it to see the full ingredients and steps.</Text>
+                <View className="mt-2.5">
+                  <Button title={buy.isPending ? "Purchasing…" : `Buy for ${PRICE_TIERS.find((t) => t.key === recipe.priceTier)?.label}`}
+                    loading={buy.isPending} onPress={() => buy.mutate()} />
+                </View>
+              </>
+            ) : (
+              <Text className="text-ink">
+                {recipe.isOwner ? "💰 For sale at " : "✅ Purchased for "}
+                {PRICE_TIERS.find((t) => t.key === recipe.priceTier)?.label}
+              </Text>
+            )}
+          </View>
+        )}
+
         {recipe.caloriesPerServing != null ? (
           <View className="mt-2 flex-row items-center gap-2">
             <Text className="text-muted">
@@ -182,16 +216,25 @@ export default function RecipeDetail() {
           </>
         )}
 
-        <Heading>Ingredients</Heading>
-        {recipe.ingredients.map((i, idx) => <Text key={idx} className="py-[3px] text-base text-ink">• {formatIngredient(i)}</Text>)}
-
-        <Heading>Steps</Heading>
-        {recipe.steps.map((s, idx) => (
-          <View key={idx} className="mb-2.5 flex-row">
-            <Text className="w-[26px] font-bold text-primary">{idx + 1}.</Text>
-            <Text className="flex-1 text-base leading-[22px] text-ink">{s.text}</Text>
+        {recipe.locked ? (
+          <View className="mt-4 items-center rounded-[10px] bg-chip p-6">
+            <Text className="text-3xl">🔒</Text>
+            <Text className="mt-2 text-center text-muted">Buy this recipe to see the ingredients and steps.</Text>
           </View>
-        ))}
+        ) : (
+          <>
+            <Heading>Ingredients</Heading>
+            {recipe.ingredients.map((i, idx) => <Text key={idx} className="py-[3px] text-base text-ink">• {formatIngredient(i)}</Text>)}
+
+            <Heading>Steps</Heading>
+            {recipe.steps.map((s, idx) => (
+              <View key={idx} className="mb-2.5 flex-row">
+                <Text className="w-[26px] font-bold text-primary">{idx + 1}.</Text>
+                <Text className="flex-1 text-base leading-[22px] text-ink">{s.text}</Text>
+              </View>
+            ))}
+          </>
+        )}
 
         {recipe.isOwner && (
           <>

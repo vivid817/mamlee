@@ -16,11 +16,24 @@ export type Photo = { id: string; url: string; source: "upload" | "url" | "ai" }
 
 export type Visibility = "public" | "private";
 
+// Keep in sync with backend PRICE_TIERS (src/schemas.ts).
+export const PRICE_TIERS = [
+  { key: "free", label: "Free", cents: 0 },
+  { key: "tier_099", label: "$0.99", cents: 99 },
+  { key: "tier_199", label: "$1.99", cents: 199 },
+  { key: "tier_299", label: "$2.99", cents: 299 },
+  { key: "tier_499", label: "$4.99", cents: 499 },
+  { key: "tier_999", label: "$9.99", cents: 999 },
+] as const;
+export type PriceTier = (typeof PRICE_TIERS)[number]["key"];
+
 export type Recipe = RecipeContent & {
   id: string;
   notes: string;
   favorite: boolean;
   visibility: Visibility;
+  priceTier: PriceTier;
+  priceCents: number;
   photos: Photo[];
   coverPhotoUrl: string | null;
   canRevert: boolean;
@@ -30,6 +43,8 @@ export type Recipe = RecipeContent & {
   caloriesPerServing: number | null;
   // False when viewing another user's public recipe: notes are hidden and edits are blocked.
   isOwner: boolean;
+  // True for a paid recipe the viewer hasn't bought yet: ingredients/steps are empty.
+  locked: boolean;
   // Present only when isOwner is false.
   author?: { id: string; displayName: string };
 };
@@ -45,11 +60,16 @@ export type FeedRecipe = {
   tags: string[];
   caloriesTotal: number | null;
   caloriesPerServing: number | null;
+  priceTier: PriceTier;
+  priceCents: number;
   photos: Photo[];
   coverPhotoUrl: string | null;
   author: { id: string; displayName: string };
   updatedAt: string;
 };
+
+/** A recipe the current user has purchased (the "Paid" tab). */
+export type PurchasedRecipe = FeedRecipe & { purchasedAt: string };
 
 export type FeedScope = "explore" | "following";
 

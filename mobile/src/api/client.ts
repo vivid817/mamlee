@@ -2,8 +2,8 @@ import { File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import type {
-  Course, FeedRecipe, FeedScope, GenerateResult, OptimizeGoal, OptimizeResult, Plan, PlanIngredient, Recipe,
-  RecipeContent, UserProfile, Visibility,
+  Course, FeedRecipe, FeedScope, GenerateResult, OptimizeGoal, OptimizeResult, Plan, PlanIngredient, PriceTier,
+  PurchasedRecipe, Recipe, RecipeContent, UserProfile, Visibility,
 } from "./types";
 
 // Set EXPO_PUBLIC_API_URL to your computer's LAN address when testing on a real phone,
@@ -105,10 +105,13 @@ export const api = {
     return request<Recipe[]>("GET", `/recipes${s ? `?${s}` : ""}`);
   },
   getRecipe: (id: string) => request<Recipe>("GET", `/recipes/${id}`),
-  createRecipe: (r: RecipeContent & { notes?: string; photoIds: string[]; isAiGenerated: boolean; visibility?: Visibility }) =>
-    request<Recipe>("POST", "/recipes", r),
-  updateRecipe: (id: string, patch: Partial<RecipeContent> & { notes?: string; favorite?: boolean; visibility?: Visibility }) =>
-    request<Recipe>("PATCH", `/recipes/${id}`, patch),
+  createRecipe: (
+    r: RecipeContent & { notes?: string; photoIds: string[]; isAiGenerated: boolean; visibility?: Visibility; priceTier?: PriceTier },
+  ) => request<Recipe>("POST", "/recipes", r),
+  updateRecipe: (
+    id: string,
+    patch: Partial<RecipeContent> & { notes?: string; favorite?: boolean; visibility?: Visibility; priceTier?: PriceTier },
+  ) => request<Recipe>("PATCH", `/recipes/${id}`, patch),
   deleteRecipe: (id: string) => request<void>("DELETE", `/recipes/${id}`),
   revertRecipe: (id: string) => request<Recipe>("POST", `/recipes/${id}/revert`),
   optimizeRecipe: (id: string, p: { goal: OptimizeGoal; servings?: number; instructions?: string }) =>
@@ -145,4 +148,10 @@ export const api = {
   getUserProfile: (id: string) => request<UserProfile>("GET", `/users/${id}`),
   followUser: (id: string) => request<void>("POST", `/users/${id}/follow`),
   unfollowUser: (id: string) => request<void>("DELETE", `/users/${id}/follow`),
+
+  getPurchaseIntent: (recipeId: string) =>
+    request<{ intentId: string; appleProductId: string | null; priceCents: number }>("POST", `/recipes/${recipeId}/purchase-intent`),
+  completePurchase: (recipeId: string, p: { intentId: string; signedTransactionInfo: string }) =>
+    request<Recipe>("POST", `/recipes/${recipeId}/purchase`, p),
+  getPurchases: () => request<PurchasedRecipe[]>("GET", "/purchases"),
 };

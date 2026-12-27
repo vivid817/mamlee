@@ -24,6 +24,8 @@ model User {
   plans        Plan[]
   following    Follow[] @relation("Follower")
   followers    Follow[] @relation("Followee")
+  purchasesMade Purchase[] @relation("Buyer")
+  purchasesSold Purchase[] @relation("Seller")
 }
 
 // A follows B. Powers the "Following" Home tab (B's public recipes shown to A)
@@ -62,13 +64,61 @@ model Recipe {
   // AI-estimated calories, not lab measurements. Null until estimated.
   caloriesTotal       Int?
   caloriesPerServing  Int?
+  // Key into PRICE_TIERS (src/schemas.ts). "free" = not for sale. A paid recipe's
+  // full ingredients/steps are hidden from everyone except the owner and buyers.
+  priceTier    String   @default("free")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   photos       Photo[]
   planItems    PlanItem[]
+  purchases    Purchase[]
 
   @@index([userId, updatedAt])
   @@index([visibility, updatedAt])
+  @@index([priceTier, updatedAt])
+}
+
+// A completed purchase of a paid recipe, verified against Apple's receipt.
+// sellerId and priceCents are captured at purchase time so the record stays
+// accurate even if the recipe's price changes or the recipe is later deleted.
+model Purchase {
+  id              String   @id @default(cuid())
+  buyerId         String
+  buyer           User     @relation("Buyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId        String
+  seller          User     @relation("Seller", fields: [sellerId], references: [id], onDelete: Cascade)
+  recipeId        String
+  recipe          Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  priceTier       String
+  priceCents      Int
+  // Seller's share (platform fee already subtracted). Owed until paid out (Phase C).
+  sellerOwedCents Int
+  platformFeeCents Int
+  // Apple's unique originalTransactionId, used to reject replayed/duplicate receipts.
+  appleTransactionId String @unique
+  // "owed" until a future payout phase marks it "paid_out".
+  payoutStatus    String   @default("owed")
+  createdAt       DateTime @default(now())
+
+  @@unique([buyerId, recipeId])
+  @@index([sellerId, payoutStatus])
+  @@index([recipeId])
+}
+
+// A short-lived token binding one StoreKit purchase attempt to a specific
+// (buyer, recipe). The client sets `id` as StoreKit's appAccountToken, and the
+// server checks it back after purchase so a verified Apple transaction for a
+// shared price-tier product can't be credited to the wrong recipe.
+model PurchaseIntent {
+  id        String   @id @default(uuid())
+  buyerId   String
+  recipeId  String
+  priceTier String
+  createdAt DateTime @default(now())
+  // true once a Purchase has been created from this intent, so it can't be reused.
+  consumed  Boolean  @default(false)
+
+  @@index([buyerId, recipeId])
 }
 
 model Photo {

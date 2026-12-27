@@ -55,12 +55,31 @@ export const caloriesResultSchema = z.object({
 
 export const visibilitySchema = z.enum(["public", "private"]);
 
+// Fixed price tiers for paid recipes, matching Apple In-App Purchase products that
+// must be created in App Store Connect (StoreKit has no API for arbitrary per-item
+// prices). "free" means the recipe is not for sale. Keep in sync with the
+// `appleProductId`s actually configured in App Store Connect before enabling sales.
+export const PRICE_TIERS = {
+  free: { cents: 0, appleProductId: null },
+  tier_099: { cents: 99, appleProductId: "com.mamlee.isear.recipe.tier_099" },
+  tier_199: { cents: 199, appleProductId: "com.mamlee.isear.recipe.tier_199" },
+  tier_299: { cents: 299, appleProductId: "com.mamlee.isear.recipe.tier_299" },
+  tier_499: { cents: 499, appleProductId: "com.mamlee.isear.recipe.tier_499" },
+  tier_999: { cents: 999, appleProductId: "com.mamlee.isear.recipe.tier_999" },
+} as const;
+export type PriceTier = keyof typeof PRICE_TIERS;
+export const priceTierSchema = z.enum(Object.keys(PRICE_TIERS) as [PriceTier, ...PriceTier[]]);
+// Platform's cut of each sale; the seller is owed the rest. Applied to the tier's
+// listed price, not to whatever Apple pays out after its own commission.
+export const PLATFORM_FEE_FRACTION = 0.2;
+
 export const recipeUpdateSchema = recipeContentSchema
   .partial()
   .extend({
     notes: z.string().max(10_000).optional(),
     favorite: z.boolean().optional(),
     visibility: visibilitySchema.optional(),
+    priceTier: priceTierSchema.optional(),
   })
   .strict();
 
@@ -71,6 +90,8 @@ export const createRecipeSchema = recipeContentSchema.extend({
   isAiGenerated: z.boolean().default(false),
   // Recipes are public by default; the user can mark a recipe private on creation or later.
   visibility: visibilitySchema.default("public"),
+  // "free" unless the owner chooses a paid tier.
+  priceTier: priceTierSchema.default("free"),
 });
 
 export const credentialsSchema = z.object({
